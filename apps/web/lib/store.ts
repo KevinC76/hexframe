@@ -16,7 +16,16 @@ export type Mode =
   | { kind: "DASH" }
   | { kind: "ATTACK"; optionIndex: number; rotation: number }
   | { kind: "MOVE_ABILITY"; abilityId?: string; cardId?: string; distance: number }
-  | { kind: "FORCED_MOVE"; path: Hex[] };
+  | { kind: "FORCED_MOVE"; path: Hex[] }
+  | { kind: "PICK_WEAPON"; targetId: string; optionIndices: number[]; at: { x: number; y: number } };
+
+/** A unit walking along a path; positions are interpolated by the board. */
+export interface MoveAnim {
+  path: Hex[];
+  born: number;
+}
+export const STEP_MS = 170;
+const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 export interface FxItem {
   id: number;
@@ -38,6 +47,7 @@ interface GameStore {
   hover: Hex | null;
   error: string | null;
   fx: FxItem[];
+  moving: Record<string, MoveAnim>;
   setUpdate: (u: { lobby: LobbyView; you: Side; state: GameState | null; events: GameEvent[] }) => void;
   setMode: (m: Mode) => void;
   setHover: (h: Hex | null) => void;
@@ -59,6 +69,7 @@ export const useGame = create<GameStore>((set, get) => ({
   hover: null,
   error: null,
   fx: [],
+  moving: {},
   pendingCommand: null,
   setUpdate: ({ lobby, you, state, events }) => {
     const prev = get().state;
@@ -96,12 +107,21 @@ export const useGame = create<GameStore>((set, get) => ({
         if (to) get().pushFx({ kind: "BOOM", to });
       }
     }
+    const moving = { ...get().moving };
+    for (const e of events) {
+      if (e.t !== "MOVED" || reducedMotion()) continue;
+      const from = e.from as Hex;
+      const path = (e.path as Hex[] | undefined) ?? [e.to as Hex];
+      const full = path[0] && path[0].q === from.q && path[0].r === from.r ? path : [from, ...path];
+      moving[e.unitId as string] = { path: full, born: performance.now() };
+    }
     const keepMode = state?.pending?.kind === "FORCED_MOVE" && state.pending.awaiting === you;
     set({
       lobby,
       you,
       state,
       lastDice,
+      moving,
       log: [...get().log, ...events].slice(-200),
       mode: keepMode ? { kind: "FORCED_MOVE", path: [] } : events.length ? { kind: "NONE" } : get().mode,
     });

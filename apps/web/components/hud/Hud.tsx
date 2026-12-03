@@ -98,7 +98,7 @@ export function ActivePanel() {
   const rescuable = Object.values(s.garrisons).filter((g) => g.side === u.side && u.hex && adjacent(g.hex, u.hex));
 
   return (
-    <div className="panel w-80 space-y-3 p-3 text-sm">
+    <div className="panel w-72 space-y-2 p-3 text-sm">
       <div>
         <div className="flex items-baseline justify-between">
           <span className={`text-lg font-black ${SIDE_TXT[u.side]}`}>{def.name}</span>
@@ -128,62 +128,6 @@ export function ActivePanel() {
 
       {mine ? (
         <>
-          <div className="text-[11px] uppercase tracking-wider opacity-60">
-            Primary action {canPrimary ? "available" : "used"}
-            {Object.entries(act.extra).some(([, v]) => v) && " · extra: " + Object.entries(act.extra).filter(([, v]) => v).map(([k, v]) => `${k}×${v}`).join(", ")}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button className={`btn ${mode.kind === "ADVANCE" ? "btn-active" : ""}`} disabled={!advanceAvailable} onClick={() => setMode({ kind: "ADVANCE" })}>
-              Advance {u.statuses.SLOW ? "(Slowed)" : `(${3 + u.speed})`}
-            </button>
-            {u.statuses.SLOW && advanceAvailable && (
-              <button className="btn" onClick={() => sendCommand({ type: "ADVANCE", to: u.hex! })}>
-                Spend Slowed Advance
-              </button>
-            )}
-            <button className={`btn ${mode.kind === "DASH" ? "btn-active" : ""}`} disabled={!canPrimary && !(act.extra.DASH ?? 0)} onClick={() => setMode({ kind: "DASH" })}>
-              Dash (TL 2)
-            </button>
-            <button className="btn" disabled={!canPrimary && !(act.extra.ENERGIZE ?? 0)} onClick={() => sendCommand({ type: "ENERGIZE" })}>
-              Energize (TL 2)
-            </button>
-            {rescuable.map((g) => (
-              <button key={g.id} className="btn" disabled={!canPrimary && !(act.extra.RESCUE ?? 0)} onClick={() => sendCommand({ type: "RESCUE", garrisonId: g.id })}>
-                Rescue {g.id} (TL 2)
-              </button>
-            ))}
-          </div>
-
-          <div className="space-y-1">
-            <div className="text-[11px] uppercase tracking-wider opacity-60">Attacks</div>
-            {hl.options.length === 0 && <div className="text-xs opacity-60">No legal targets.</div>}
-            {hl.options.map((o, i) => (
-              <div key={i}>
-                <button
-                  className={`btn w-full text-left ${mode.kind === "ATTACK" && mode.optionIndex === i ? "btn-active" : ""}`}
-                  onClick={() => setMode({ kind: "ATTACK", optionIndex: i, rotation: o.aoe?.[0]?.rotation ?? 0 })}
-                >
-                  {o.weapon.name} {o.source.cardId ? "🂠" : ""}
-                  <span className="float-right opacity-80">
-                    TL {o.tl} · {o.weapon.aoe ? "SP" : `R ${o.weapon.range}`} · S {o.weapon.strength}
-                  </span>
-                </button>
-                {mode.kind === "ATTACK" && mode.optionIndex === i && o.aoe && (
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {o.aoe.map((a) => (
-                      <button key={a.rotation} className={`btn px-2 ${mode.rotation === a.rotation ? "btn-active" : ""}`} onClick={() => setMode({ ...mode, rotation: a.rotation })}>
-                        ↻{a.rotation} ({a.targetIds.length})
-                      </button>
-                    ))}
-                    <button className="btn btn-primary" onClick={() => sendCommand({ type: "ATTACK", ...o.source, aoeRotation: mode.rotation })}>
-                      Fire
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
           <div className="space-y-1">
             <div className="text-[11px] uppercase tracking-wider opacity-60">Abilities</div>
             {def.abilities.map((a) => {
@@ -199,31 +143,11 @@ export function ActivePanel() {
                     </span>
                   </div>
                   <div className="opacity-75">{a.text}</div>
-                  {a.type === "COMMAND" && (
-                    <button
-                      className="btn mt-1"
-                      disabled={used || u.energy < (a.energyCost ?? 0)}
-                      onClick={() => (move ? setMode({ kind: "MOVE_ABILITY", abilityId: a.id, distance: move.n }) : sendCommand({ type: "USE_COMMAND", abilityId: a.id }))}
-                    >
-                      {used ? "Used" : move ? "Use — pick a hex" : "Use"}
-                    </button>
-                  )}
                 </div>
               );
             })}
           </div>
 
-          {u.hex && (eqHex(u.hex, s.bases.RED) || eqHex(u.hex, s.bases.BLUE)) && (
-            <div className="text-xs text-amber-300">This unit is on its Base: move off it before ending the activation.</div>
-          )}
-          <button className="btn btn-primary w-full" disabled={!act.primaryUsed} onClick={() => sendCommand({ type: "END_ACTIVATION" })}>
-            End activation
-          </button>
-          {mode.kind !== "NONE" && (
-            <button className="btn w-full" onClick={() => setMode({ kind: "NONE" })}>
-              Cancel selection
-            </button>
-          )}
         </>
       ) : (
         <div className="text-xs opacity-70">{act.side === you ? "Resolve the prompt…" : "Opponent is activating…"}</div>

@@ -56,6 +56,12 @@ pnpm --filter @hexframe/web e2e        # Playwright browser test (web + server r
 4. Score VP by defeating units (their VP value), destroying enemy Garrisons (2), rescuing your own Garrisons (2) and holding beacons at the end of each Phase (3 each).
 5. After 2 Phases, the most VP wins.
 
+### Controls
+- Your active unit's moves are shown automatically: **teal** hexes = Advance (free), **amber** = Dash (2 TL). Click one to move.
+- Click a **ringed enemy** to attack. If several weapons can reach it, a small picker opens next to the cursor.
+- Area weapons, Energize, Rescue and Command abilities are in the action dock at the bottom.
+- Keys: `Esc` cancels, `E` ends the activation, `R` rotates an area pattern.
+
 Full rules: [`design-docs/RULES.md`](design-docs/RULES.md), also shown in-game at `/rules`.
 
 ## Status

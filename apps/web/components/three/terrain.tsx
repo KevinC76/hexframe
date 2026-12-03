@@ -111,10 +111,16 @@ export function Tile({
         )}
         <TerrainDressing cell={cell} theme={theme} y={h} />
         {highlight && (
-          <mesh position={[0, h + 0.025, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 6]}>
-            <ringGeometry args={[0.7, 0.92, 6]} />
-            <meshBasicMaterial color={highlight} transparent opacity={0.9} depthWrite={false} />
-          </mesh>
+          <group position={[0, h + 0.025, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 6]}>
+            <mesh>
+              <circleGeometry args={[0.9, 6]} />
+              <meshBasicMaterial color={highlight} transparent opacity={0.18} depthWrite={false} />
+            </mesh>
+            <mesh>
+              <ringGeometry args={[0.8, 0.9, 6]} />
+              <meshBasicMaterial color={highlight} transparent opacity={0.95} depthWrite={false} />
+            </mesh>
+          </group>
         )}
       </group>
     </group>

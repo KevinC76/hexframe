@@ -1,5 +1,6 @@
 "use client";
 import { MapPicker } from "@/components/MapPicker";
+import { ActionDock, CursorHint, useKeyboardControls, WeaponPicker } from "@/components/hud/Controls";
 import { CONTENT, PRESET_SQUADS } from "@hexframe/content";
 import { validateSquad, type GameEvent, type GameState, type Side } from "@hexframe/engine";
 import dynamic from "next/dynamic";
@@ -194,6 +195,7 @@ function Lobby({ lobby }: { lobby: LobbyView }) {
 }
 
 function Match({ state }: { state: GameState }) {
+  useKeyboardControls();
   return (
     <main className="relative h-screen w-screen overflow-hidden">
       <div className="absolute inset-0">
@@ -217,8 +219,11 @@ function Match({ state }: { state: GameState }) {
             <BattleLog />
           </div>
         </div>
+        <ActionDock />
         <Hand />
       </div>
+      <WeaponPicker />
+      <CursorHint />
       <GameOver s={state} />
     </main>
   );

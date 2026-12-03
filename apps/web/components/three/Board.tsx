@@ -6,7 +6,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { Suspense, useMemo, useRef } from "react";
 import { Vector3, type Group, type Mesh } from "three";
 import { onHexClick, useHighlights } from "@/lib/interaction";
-import { useGame, type FxItem } from "@/lib/store";
+import { STEP_MS, useGame, type FxItem } from "@/lib/store";
 import { Mech } from "./Mech";
 import { TextSprite } from "./TextSprite";
 import { Backdrop, Particles, Tile, topY, Underlay, useTileMaterials } from "./terrain";
@@ -71,12 +71,33 @@ function UnitPiece({ s, id, targeted }: { s: GameState; id: string; targeted: bo
   const def = CONTENT.units[u.defId]!;
   const target = worldPos(s, u.hex!);
   const ref = useRef<Group>(null);
+  const body = useRef<Group>(null);
   const active = s.activation?.unitId === id;
-  // Face the opposing base.
-  const facing = u.side === "RED" ? Math.PI : 0;
+  // Rest facing: toward the opposing base. While walking: along the path.
+  const restFacing = u.side === "RED" ? Math.PI : 0;
+  const heading = useRef(restFacing);
   useFrame((_, dt) => {
     if (!ref.current) return;
-    ref.current.position.lerp(target, Math.min(1, dt * 6));
+    const anim = useGame.getState().moving[id];
+    const k = anim ? (performance.now() - anim.born) / STEP_MS : Infinity;
+    if (anim && k < anim.path.length - 1) {
+      const i = Math.floor(k);
+      const f = k - i;
+      const a = worldPos(s, anim.path[i]!);
+      const b = worldPos(s, anim.path[i + 1]!);
+      const p = a.clone().lerp(b, f);
+      p.y += Math.sin(f * Math.PI) * (0.18 + Math.abs(b.y - a.y) * 0.8); // little hop, bigger when climbing
+      ref.current.position.copy(p);
+      heading.current = Math.atan2(b.x - a.x, b.z - a.z);
+    } else {
+      ref.current.position.lerp(target, Math.min(1, dt * 8));
+    }
+    if (body.current) {
+      const goal = anim && k < anim.path.length + 6 ? heading.current : restFacing;
+      let d = goal - body.current.rotation.y;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      body.current.rotation.y += d * Math.min(1, dt * 10);
+    }
   });
   return (
     <group ref={ref} position={target} onClick={(e) => (e.stopPropagation(), onHexClick(u.hex!))}>
@@ -90,8 +111,10 @@ function UnitPiece({ s, id, targeted }: { s: GameState; id: string; targeted: bo
           <meshBasicMaterial color="#ffd35a" />
         </mesh>
       )}
-      <group scale={1.5}>
-        <Mech modelKey={def.modelKey} color={BODY[u.side]} accent={SIDE_COLOR[u.side]} active={active} facing={facing} />
+      <group ref={body} rotation={[0, restFacing, 0]}>
+        <group scale={1.5}>
+          <Mech modelKey={def.modelKey} color={BODY[u.side]} accent={SIDE_COLOR[u.side]} active={active} facing={0} />
+        </group>
       </group>
       <TextSprite
         position={[0, 2.5, 0]}
@@ -180,7 +203,7 @@ function Scene() {
   const mats = useTileMaterials(theme);
 
   const pathKeys = useMemo(() => new Set(hl.path.map(key)), [hl.path]);
-  const hoverPath = useMemo(() => (hover ? hl.moves.get(key(hover)) ?? [] : []), [hover, hl.moves]);
+  const hoverPath = useMemo(() => (hover ? hl.moves.get(key(hover)) ?? hl.dash.get(key(hover)) ?? [] : []), [hover, hl.moves, hl.dash]);
   const hoverKeys = useMemo(() => new Set(hoverPath.map(key)), [hoverPath]);
 
   return (
@@ -208,8 +231,10 @@ function Scene() {
             : hl.aoe.has(k)
               ? "#ff5a5a"
               : hl.moves.has(k)
-                ? "#7dff8a"
-                : null;
+                ? "#4be3c1"
+                : hl.dash.has(k)
+                  ? "#ffb347"
+                  : null;
         return (
           <Tile key={k} cell={c} theme={theme} material={mats[c.terrain]} highlight={hlColor} hovered={!!hover && hover.q === c.q && hover.r === c.r} />
         );
