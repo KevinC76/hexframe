@@ -189,6 +189,21 @@ io.on("connection", (socket) => {
     broadcast(room);
   });
 
+  // Only the room creator (RED) may pick the map, and only before anyone locks in a squad.
+  socket.on("room:setScenario", async (payload, rawAck) => {
+    const ack = safeAck(rawAck);
+    const data = guard(ClientMessage.setScenario, payload, ack);
+    if (!data) return;
+    const room = roomCode ? rooms.get(roomCode) : undefined;
+    if (!room || seatOf(room, socket) !== "RED") return ack({ ok: false, error: "Only the room creator can choose the map." });
+    if (!CONTENT.scenarios[data.scenarioId]) return ack({ ok: false, error: "Unknown map." });
+    if (room.state || room.squads.RED || room.squads.BLUE) return ack({ ok: false, error: "The map is locked once a squad is ready." });
+    room.scenarioId = data.scenarioId;
+    await persist.scenarioChanged(room.code, room.scenarioId);
+    ack({ ok: true });
+    broadcast(room);
+  });
+
   socket.on("squad:submit", async (payload, rawAck) => {
     const ack = safeAck(rawAck);
     const data = guard(ClientMessage.submitSquad, payload, ack);

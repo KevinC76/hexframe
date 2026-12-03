@@ -19,6 +19,7 @@ test("two players create, join, draft and start a 3D match", async ({ browser })
 
   await a.goto("/");
   await a.getByPlaceholder("e.g. Nova").fill("Nova");
+  if (process.env.E2E_MAP) await a.getByRole("radio", { name: process.env.E2E_MAP }).click();
   await a.getByRole("button", { name: "Create room" }).click();
   await a.waitForURL(/\/room\/[A-Z0-9]{6}$/);
   const code = a.url().split("/").pop()!;

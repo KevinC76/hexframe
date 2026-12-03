@@ -10,7 +10,7 @@ import { io, type Socket } from "socket.io-client";
 
 const URL = process.env.SMOKE_URL ?? "http://localhost:4000";
 type Ack = { ok: boolean; error?: string; [k: string]: unknown };
-type Update = { you: Side; state: GameState | null };
+type Update = { you: Side; state: GameState | null; lobby: { scenarioId: string } };
 
 function client() {
   const s = io(URL, { transports: ["websocket"], forceNew: true });
@@ -70,15 +70,24 @@ async function main() {
   assert(!(await third.call("room:join", { code: created.code, displayName: "Extra" })).ok, "room rejects a third player");
   third.s.close();
 
+  const MAP = process.env.SMOKE_MAP ?? "lumen-lake";
+  assert(!(await B.call("room:setScenario", { scenarioId: MAP })).ok, "only the room creator may change the map");
+  assert(!(await A.call("room:setScenario", { scenarioId: "nowhere" })).ok, "rejects unknown maps");
+  assert((await A.call("room:setScenario", { scenarioId: MAP })).ok, `creator switched the map to ${MAP}`);
+  await sleep(200);
+  assert(B.latest()?.lobby.scenarioId === MAP, "the joining player sees the new map");
+
   const illegal = await A.call("squad:submit", { unitIds: ["ma-lancer", "ma-lancer", "ma-bastion"], deck: PRESET_SQUADS.accord.deck });
   assert(!illegal.ok, "rejects an illegal squad");
   assert((await A.call("squad:submit", PRESET_SQUADS.accord)).ok, "RED squad accepted");
+  assert(!(await A.call("room:setScenario", { scenarioId: "three-beacons" })).ok, "map is locked once a squad is ready");
   assert((await B.call("squad:submit", PRESET_SQUADS.dominion)).ok, "BLUE squad accepted");
   await sleep(300);
 
   const ua = A.latest()!;
   const ub = B.latest()!;
   assert(ua.state && ub.state, "both players received the game state");
+  assert(ua.state!.scenarioId === MAP, `match started on ${MAP}`);
   assert(ua.state!.players.BLUE.hand.every((c) => c === "hidden"), "RED cannot see BLUE's hand");
   assert(ub.state!.players.RED.hand.every((c) => c === "hidden"), "BLUE cannot see RED's hand");
   assert(ua.state!.rng === 0 && ua.state!.players.RED.deck.every((c) => c === "hidden"), "RNG seed and deck order are hidden");

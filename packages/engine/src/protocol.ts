@@ -43,6 +43,7 @@ export const ClientMessage = {
   createRoom: z.object({ displayName: DisplayNameSchema, scenarioId: id }),
   joinRoom: z.object({ code: RoomCodeSchema, displayName: DisplayNameSchema }),
   resume: z.object({ code: RoomCodeSchema, playerToken: PlayerTokenSchema }),
+  setScenario: z.object({ scenarioId: id }),
   submitSquad: SquadSchema,
   command: CommandSchema,
 };

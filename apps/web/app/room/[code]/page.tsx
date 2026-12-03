@@ -1,9 +1,10 @@
 "use client";
+import { MapPicker } from "@/components/MapPicker";
 import { CONTENT, PRESET_SQUADS } from "@hexframe/content";
 import { validateSquad, type GameEvent, type GameState, type Side } from "@hexframe/engine";
 import dynamic from "next/dynamic";
 import { use, useEffect, useMemo, useState } from "react";
-import { ActivePanel, BattleLog, DiceTray, ErrorToast, GameOver, Hand, PendingPrompt, TimelineTrack, TopBar, TurnBanner } from "@/components/hud/Hud";
+import { ActivePanel, BattleLog, DiceTray, ErrorToast, GameOver, Hand, PendingPrompt, TerrainChip, TimelineTrack, TopBar, TurnBanner } from "@/components/hud/Hud";
 import { emitAck, getSocket, loadToken } from "@/lib/socket";
 import { useGame, type LobbyView } from "@/lib/store";
 
@@ -73,6 +74,11 @@ function Lobby({ lobby }: { lobby: LobbyView }) {
     setUnits([...units, id]);
   };
   const toggleCard = (id: string) => setDeck(deck.includes(id) ? deck.filter((c) => c !== id) : deck.length < 9 ? [...deck, id] : deck);
+  const pickMap = async (scenarioId: string) => {
+    if (scenarioId === lobby.scenarioId) return;
+    const res = await emitAck("room:setScenario", { scenarioId });
+    setMsg(res.ok ? null : res.error);
+  };
   const submit = async () => {
     const res = await emitAck("squad:submit", { unitIds: units, deck });
     setMsg(res.ok ? null : res.error);
@@ -94,9 +100,25 @@ function Lobby({ lobby }: { lobby: LobbyView }) {
             <div className="text-xs opacity-70">{lobby.squadsReady[side] ? "squad ready ✓" : "building squad"}</div>
           </div>
         ))}
-        <div className="ml-auto max-w-sm text-xs opacity-70">
-          <b>{scenario.name}:</b> {scenario.description}
+      </div>
+
+      <div className="panel space-y-2 p-4">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-bold">Battlefield: {scenario.name}</h2>
+          <span className="text-xs opacity-60">
+            {you === "RED"
+              ? lobby.squadsReady.RED || lobby.squadsReady.BLUE
+                ? "Map locked: a squad is ready."
+                : "You created this room: pick the map."
+              : "The room creator picks the map."}
+          </span>
         </div>
+        <MapPicker
+          compact
+          value={lobby.scenarioId}
+          onPick={you === "RED" && !lobby.squadsReady.RED && !lobby.squadsReady.BLUE ? pickMap : undefined}
+        />
+        <p className="text-xs opacity-70">{scenario.description}</p>
       </div>
 
       {submitted ? (
@@ -182,6 +204,7 @@ function Match({ state }: { state: GameState }) {
         <div className="flex items-start gap-2">
           <TimelineTrack />
           <TurnBanner />
+          <TerrainChip />
           <ErrorToast />
         </div>
         <div className="flex flex-1 items-start justify-between gap-2 overflow-hidden [&>*]:pointer-events-auto" style={{ pointerEvents: "none" }}>

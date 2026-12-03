@@ -2,7 +2,11 @@
  * HEXFRAME original content set (POC).
  * Every name, faction, pilot and card in this file is original to HEXFRAME.
  */
-import type { ContentPack, MapDef, MapHexDef, ScenarioDef, TacticsCardDef, UnitDef } from "@hexframe/engine";
+import type { ContentPack, TacticsCardDef, UnitDef, WeaponDef } from "@hexframe/engine";
+import { SCENARIOS } from "./maps";
+
+export { SCENARIOS } from "./maps";
+export { MAP_THEMES, TERRAIN_HELP, themeFor, type MapTheme } from "./themes";
 
 export const FACTIONS = {
   ACCORD: { id: "accord", name: "Meridian Accord" },
@@ -358,76 +362,6 @@ export const TACTICS: TacticsCardDef[] = [
   { id: "t-redeploy", name: "Rapid Redeploy", type: "COMMAND", text: "This unit may make an additional Dash.", ops: [{ op: "EXTRA_ACTION", action: "DASH" }] },
 ];
 
-// ───────────── Map & scenario: Three Beacons ─────────────
-
-function buildThreeBeaconsMap(): MapDef {
-  const R = 6;
-  const special = new Map<string, Partial<MapHexDef>>();
-  const set = (q: number, r: number, v: Partial<MapHexDef>) => {
-    // Point-symmetric layout so neither side has an advantage.
-    special.set(`${q},${r}`, v);
-    special.set(`${-q},${-r}`, v);
-  };
-  // Central plateau
-  set(0, 0, { elevation: 1 });
-  set(1, 0, { elevation: 1 });
-  set(0, 1, { elevation: 1 });
-  set(-1, 1, { elevation: 1 });
-  // Watch towers
-  set(2, -1, { elevation: 2 });
-  set(-3, 3, { elevation: 1 });
-  // Rock spires (impassable, block sight)
-  set(1, 2, { elevation: 3, terrain: "IMPASSABLE" });
-  set(-4, 1, { elevation: 3, terrain: "IMPASSABLE" });
-  // River
-  for (const [q, r] of [[-6, 3], [-5, 3], [-4, 3], [-3, 2], [-2, 2]] as const) set(q, r, { terrain: "WATER" });
-  // Wreckage
-  for (const [q, r] of [[3, 1], [4, 1], [3, 2]] as const) set(q, r, { terrain: "DEBRIS" });
-  // Static field around the flank beacons
-  for (const [q, r] of [[4, -2], [5, -2], [4, -3], [3, -2]] as const) set(q, r, { terrain: "STATIC_FIELD" });
-
-  const hexes: MapHexDef[] = [];
-  for (let q = -R; q <= R; q++) {
-    for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) {
-      const sp = special.get(`${q},${r}`) ?? {};
-      hexes.push({ q, r, elevation: sp.elevation ?? 0, terrain: sp.terrain ?? "NONE" });
-    }
-  }
-  return { id: "three-beacons", name: "Three Beacons", radius: R, hexes };
-}
-
-export const SCENARIOS: ScenarioDef[] = [
-  {
-    id: "three-beacons",
-    name: "Three Beacons",
-    description:
-      "Two strike teams race to light three signal beacons. Control beacons at the end of each Phase, defeat enemies and rescue your Garrisons to score.",
-    map: buildThreeBeaconsMap(),
-    squadSize: 3,
-    phases: 2,
-    goals: [{ kind: "OBJECTIVE_CONTROL", vpPerObjective: 3, phases: [1, 2] }],
-    placements: [
-      { kind: "BASE", side: "RED", q: 0, r: 6 },
-      { kind: "BASE", side: "BLUE", q: 0, r: -6 },
-      { kind: "OBJECTIVE", id: "beacon-center", q: 0, r: 0 },
-      { kind: "OBJECTIVE", id: "beacon-east", q: 4, r: -2 },
-      { kind: "OBJECTIVE", id: "beacon-west", q: -4, r: 2 },
-      { kind: "GARRISON", side: "RED", q: -2, r: 4 },
-      { kind: "GARRISON", side: "RED", q: 3, r: -1 },
-      { kind: "GARRISON", side: "BLUE", q: 2, r: -4 },
-      { kind: "GARRISON", side: "BLUE", q: -3, r: 1 },
-      { kind: "UPGRADE", upgrade: "SHIELD", q: -2, r: 1 },
-      { kind: "UPGRADE", upgrade: "SHIELD", q: 2, r: -1 },
-      { kind: "UPGRADE", upgrade: "SPEED", q: 5, r: 0 },
-      { kind: "UPGRADE", upgrade: "SPEED", q: -5, r: 0 },
-      { kind: "UPGRADE", upgrade: "STRENGTH", q: 0, r: 3 },
-      { kind: "UPGRADE", upgrade: "STRENGTH", q: 0, r: -3 },
-      { kind: "ENERGY", q: -4, r: 5 },
-      { kind: "ENERGY", q: 4, r: -5 },
-    ],
-  },
-];
-
 export const CONTENT: ContentPack = {
   units: Object.fromEntries(UNITS.map((u) => [u.id, u])),
   tactics: Object.fromEntries(TACTICS.map((t) => [t.id, t])),
@@ -445,3 +379,12 @@ export const PRESET_SQUADS = {
     deck: ["t-bloodfrenzy", "t-ashwall", "t-anchordrop", "t-scorched", "t-fury", "t-repairs", "t-overclock", "t-evasive", "t-supply"],
   },
 };
+
+/** Finds a weapon by id across unit weapons, Attack abilities and Attack Tactics cards. */
+export function findWeapon(id: string): WeaponDef | undefined {
+  for (const u of UNITS) {
+    const w = u.weapons.find((x) => x.id === id) ?? u.abilities.find((a) => a.weapon?.id === id)?.weapon;
+    if (w) return w;
+  }
+  return TACTICS.find((t) => t.weapon?.id === id)?.weapon;
+}

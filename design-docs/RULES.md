@@ -122,6 +122,13 @@ Responses always go attacker first, then defender.
   Control lasts until it is lost this way.
 - Garrisons: 1 HP. They block movement and LoS and cause Engagement like enemies. Destroying an enemy Garrison scores 2 VP; Rescuing your own scores 2 VP.
 
+11. MAPS (SCENARIOS)
+-------------------
+All maps: radius-6 hex board, 3-unit squads, 2 Phases, 3 VP per controlled beacon at the end of each Phase. Every layout is point-symmetric, so both sides get mirrored terrain, Garrisons and pickups. The room creator picks the map in the lobby until a squad is locked in.
+- Proving Grounds (`three-beacons`): balanced range with a river, wreckage, a static field and rock spires.
+- Drift Field (`deep-space`): asteroid plates (height), drifting boulders (Impassable), wreck clusters (Debris) and nebula pockets (Static Field) around the flank beacons.
+- Lumen Lake (`lumen-lake`): the centre beacon stands on an island ringed by Water; ancient trees are Impassable; mossy banks give height; glowing spore patches act as Static Field.
+
 Interpretations (where the reference rules were ambiguous)
 ----------------------------------------------------------
 - I1 Disarm re-rolls are judged against the first target's Accuracy.

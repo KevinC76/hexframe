@@ -31,6 +31,9 @@ export const persist = {
       }),
     ),
 
+  scenarioChanged: (code: string, scenarioId: string) =>
+    safe("scenarioChanged", () => db!.room.update({ where: { code }, data: { scenarioId } })),
+
   seatJoined: (code: string, side: Side, name: string, tokenHash: string) =>
     safe("seatJoined", async () => {
       const room = await db!.room.findUniqueOrThrow({ where: { code } });

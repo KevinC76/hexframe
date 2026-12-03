@@ -30,6 +30,7 @@ Each rule in `design-docs/RULES.md` maps to its engine code and at least one tes
 | R-UPG | Collect on move end; Shield/Speed/Strength; Energy owner-only | `collectAt` | — | 🟡 |
 | R-OBJ | Contest by majority; neutralise; persistent control; carried objectives drop | `contestObjectives`, `dropCarried` | rules `R-OBJ` | 🟡 |
 | R-GARRISON | 1 HP, block like enemies, defeat/Rescue +2 VP | `dealDamage`, `RESCUE` | rules `R-OBJ` rescue | ✅ |
-| R-FUZZ | Random legal games terminate with a winner; invariants hold | all | playthrough | ✅ |
+| R-FUZZ | Random legal games terminate with a winner; invariants hold (all maps) | all | playthrough | ✅ |
+| R-SCEN | Every map is point-symmetric, placements on passable hexes, all placements reachable | `packages/content/src/maps.ts` | scenarios | ✅ |
 | R-CARRIER | Carriers | — | — | ⏳ |
 | R-MISC | Remote Weapon Systems, Reinforcements, Swap, Reposition, Challenge | — | — | ⏳ |

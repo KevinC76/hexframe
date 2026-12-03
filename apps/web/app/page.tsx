@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { MapPicker } from "@/components/MapPicker";
 import { emitAck, saveToken } from "@/lib/socket";
 
 export default function Home() {
@@ -9,10 +10,11 @@ export default function Home() {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [map, setMap] = useState("three-beacons");
 
   async function create() {
     setBusy(true);
-    const res = await emitAck("room:create", { displayName: name, scenarioId: "three-beacons" });
+    const res = await emitAck("room:create", { displayName: name, scenarioId: map });
     setBusy(false);
     if (!res.ok) return setError(res.error);
     saveToken(res.code as string, res.playerToken as string);
@@ -32,9 +34,9 @@ export default function Home() {
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center gap-8 p-6">
       <div className="text-center">
         <h1 className="text-6xl font-black tracking-[0.2em]">HEXFRAME</h1>
-        <p className="mt-2 opacity-70">Tactical mech skirmish on a hex battlefield. Two players, one timeline, three beacons.</p>
+        <p className="mt-2 opacity-70">Tactical mech skirmish on a hex battlefield. Two players, one timeline, three battlefields.</p>
       </div>
-      <div className="panel w-full max-w-md space-y-4 p-6">
+      <div className="panel w-full max-w-2xl space-y-4 p-6">
         <label className="block text-sm">
           Callsign
           <input
@@ -45,6 +47,8 @@ export default function Home() {
             placeholder="e.g. Nova"
           />
         </label>
+        <div className="text-sm">Battlefield (you can still change it in the lobby)</div>
+        <MapPicker value={map} onPick={setMap} />
         <button className="btn btn-primary w-full py-2" disabled={!name.trim() || busy} onClick={create}>
           Create room
         </button>

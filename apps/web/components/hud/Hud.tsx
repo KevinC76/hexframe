@@ -1,5 +1,5 @@
 "use client";
-import { CONTENT } from "@hexframe/content";
+import { CONTENT, TERRAIN_HELP } from "@hexframe/content";
 import { adjacent, eq as eqHex, pendingOptions, type GameState, type Side, type TacticsCardDef, type UnitState } from "@hexframe/engine";
 import { useEffect, useRef } from "react";
 import { describeEvent, pieceName } from "@/lib/describe";
@@ -416,6 +416,29 @@ export function TurnBanner() {
   return (
     <div className={`panel px-4 py-1.5 text-sm font-bold ${mine ? "text-emerald-300" : "opacity-70"}`}>
       {mine ? "Your move" : "Opponent's move"}
+    </div>
+  );
+}
+
+/** Hover info for the hex under the cursor: terrain, height, and who stands there. */
+export function TerrainChip() {
+  const s = useGame((x) => x.state);
+  const hover = useGame((x) => x.hover);
+  if (!s || !hover) return null;
+  const cell = s.map.hexes.find((c) => c.q === hover.q && c.r === hover.r);
+  if (!cell) return null;
+  const unit = Object.values(s.units).find((u) => u.hex && eqHex(u.hex, hover));
+  const obj = Object.values(s.objectives).find((o) => o.hex && eqHex(o.hex, hover));
+  const pickup = Object.values(s.pickups).find((p) => eqHex(p.hex, hover));
+  return (
+    <div className="panel pointer-events-none px-3 py-1.5 text-xs" data-testid="terrain-chip">
+      <div className="font-bold">
+        {TERRAIN_HELP[cell.terrain].split(":")[0]} · Elevation {cell.elevation}
+        {unit && <span className={`ml-2 ${SIDE_TXT[unit.side]}`}>{CONTENT.units[unit.defId]!.name}</span>}
+        {obj && <span className="ml-2 text-yellow-200">Beacon{obj.controller ? ` (${obj.controller})` : ""}</span>}
+        {pickup && <span className="ml-2 text-sky-200">{pickup.kind.toLowerCase()} pickup</span>}
+      </div>
+      {cell.terrain !== "NONE" && <div className="opacity-75">{TERRAIN_HELP[cell.terrain].split(": ")[1]}</div>}
     </div>
   );
 }

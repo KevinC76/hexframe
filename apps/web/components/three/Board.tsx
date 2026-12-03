@@ -1,110 +1,23 @@
 "use client";
-import { CONTENT } from "@hexframe/content";
-import { key, toPixel, type GameState, type Hex, type MapHexDef } from "@hexframe/engine";
+import { CONTENT, themeFor } from "@hexframe/content";
+import { key, toPixel, type GameState, type Hex } from "@hexframe/engine";
 import { Line, OrbitControls, Stars } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { Suspense, useMemo, useRef } from "react";
 import { Vector3, type Group, type Mesh } from "three";
 import { onHexClick, useHighlights } from "@/lib/interaction";
 import { useGame, type FxItem } from "@/lib/store";
 import { Mech } from "./Mech";
 import { TextSprite } from "./TextSprite";
+import { Backdrop, Particles, Tile, topY, Underlay, useTileMaterials } from "./terrain";
 
-const LEVEL = 0.45;
-const BASE_H = 0.25;
 export const SIDE_COLOR = { RED: "#ff4d5e", BLUE: "#3fb8ff" } as const;
 const BODY = { RED: "#c9cdd6", BLUE: "#c9cdd6" } as const;
-
-const TERRAIN_COLOR: Record<MapHexDef["terrain"], string> = {
-  NONE: "#56627a",
-  WATER: "#1f6fb5",
-  DEBRIS: "#7a6248",
-  STATIC_FIELD: "#6a4fb0",
-  IMPASSABLE: "#2a2d33",
-};
-
-function topY(cell: MapHexDef | undefined): number {
-  if (!cell) return BASE_H;
-  return BASE_H + cell.elevation * LEVEL;
-}
 
 export function worldPos(s: GameState, h: Hex): Vector3 {
   const p = toPixel(h, 1);
   const cell = s.map.hexes.find((c) => c.q === h.q && c.r === h.r);
   return new Vector3(p.x, topY(cell), p.y);
-}
-
-function Tile({ cell, highlight }: { cell: MapHexDef; highlight: string | null }) {
-  const p = toPixel(cell, 1);
-  const h = topY(cell);
-  const setHover = useGame((x) => x.setHover);
-  const tall = cell.terrain === "IMPASSABLE";
-  return (
-    <group position={[p.x, 0, p.y]}>
-      <mesh
-        position={[0, h / 2, 0]}
-        onClick={(e) => {
-          e.stopPropagation();
-          onHexClick(cell);
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation();
-          setHover(cell);
-        }}
-        onPointerOut={() => setHover(null)}
-      >
-        <cylinderGeometry args={[0.97, 0.99, h, 6]} />
-        <meshStandardMaterial
-          color={TERRAIN_COLOR[cell.terrain]}
-          flatShading
-          transparent={cell.terrain === "WATER"}
-          opacity={cell.terrain === "WATER" ? 0.85 : 1}
-          roughness={cell.terrain === "WATER" ? 0.2 : 0.9}
-        />
-      </mesh>
-      {tall && (
-        <mesh position={[0, h + 0.5, 0]}>
-          <coneGeometry args={[0.6, 1.2, 5]} />
-          <meshStandardMaterial color="#3b3f47" flatShading />
-        </mesh>
-      )}
-      {cell.terrain === "DEBRIS" && (
-        <group position={[0, h, 0]}>
-          <mesh position={[0.3, 0.08, 0.2]} rotation={[0.3, 0.5, 0.2]}>
-            <boxGeometry args={[0.3, 0.12, 0.2]} />
-            <meshStandardMaterial color="#7a6550" flatShading />
-          </mesh>
-          <mesh position={[-0.3, 0.06, -0.2]} rotation={[0.1, 1.2, 0.4]}>
-            <boxGeometry args={[0.22, 0.1, 0.34]} />
-            <meshStandardMaterial color="#6b5745" flatShading />
-          </mesh>
-        </group>
-      )}
-      {cell.terrain === "STATIC_FIELD" && <StaticSpark y={h} />}
-      {highlight && (
-        <mesh position={[0, h + 0.02, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 6]}>
-          <ringGeometry args={[0.7, 0.92, 6]} />
-          <meshBasicMaterial color={highlight} transparent opacity={0.85} />
-        </mesh>
-      )}
-    </group>
-  );
-}
-
-function StaticSpark({ y }: { y: number }) {
-  const ref = useRef<Mesh>(null);
-  useFrame(({ clock }) => {
-    if (!ref.current) return;
-    const t = clock.getElapsedTime();
-    ref.current.rotation.y = t;
-    ref.current.position.y = y + 0.5 + Math.sin(t * 3) * 0.08;
-  });
-  return (
-    <mesh ref={ref}>
-      <octahedronGeometry args={[0.12, 0]} />
-      <meshStandardMaterial color="#b18cff" emissive="#9b6bff" emissiveIntensity={2} transparent opacity={0.7} />
-    </mesh>
-  );
 }
 
 function Beacon({ pos, color }: { pos: Vector3; color: string }) {
@@ -218,6 +131,14 @@ function Fx({ s, f }: { s: GameState; f: FxItem }) {
       </mesh>
     );
   }
+  if (f.kind === "SPLASH" && f.to) {
+    return (
+      <mesh ref={ref} position={worldPos(s, f.to).add(new Vector3(0, 0.03, 0))} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.35, 0.5, 24]} />
+        <meshBasicMaterial color="#d6f0ff" transparent opacity={0.9} depthWrite={false} />
+      </mesh>
+    );
+  }
   if (f.kind === "DAMAGE" && f.to) {
     const age = (performance.now() - f.born) / 1000;
     const p = worldPos(s, f.to);
@@ -255,6 +176,8 @@ function Scene() {
   const s = useGame((x) => x.state)!;
   const hl = useHighlights();
   const hover = useGame((x) => x.hover);
+  const theme = themeFor(s.scenarioId);
+  const mats = useTileMaterials(theme);
 
   const pathKeys = useMemo(() => new Set(hl.path.map(key)), [hl.path]);
   const hoverPath = useMemo(() => (hover ? hl.moves.get(key(hover)) ?? [] : []), [hover, hl.moves]);
@@ -262,11 +185,19 @@ function Scene() {
 
   return (
     <>
-      <ambientLight intensity={0.8} />
-      <directionalLight position={[8, 14, 6]} intensity={1.8} />
+      <color attach="background" args={[theme.background]} />
+      <ambientLight intensity={theme.ambient} />
+      <directionalLight position={[8, 14, 6]} intensity={1.8} color={theme.sun} />
       <hemisphereLight args={["#9fc4ff", "#20160f", 0.35]} />
-      <Stars radius={60} depth={30} count={1500} factor={3} fade />
-      <fog attach="fog" args={["#07090f", 26, 55]} />
+      {theme.blocker !== "tree" && <Stars radius={60} depth={30} count={1500} factor={3} fade />}
+      <fog attach="fog" args={theme.fog} />
+      {theme.backdrop && (
+        <Suspense fallback={null}>
+          <Backdrop url={theme.backdrop} />
+        </Suspense>
+      )}
+      <Underlay theme={theme} />
+      <Particles kind={theme.particles} />
 
       {s.map.hexes.map((c) => {
         const k = key(c);
@@ -279,7 +210,9 @@ function Scene() {
               : hl.moves.has(k)
                 ? "#7dff8a"
                 : null;
-        return <Tile key={k} cell={c} highlight={hlColor} />;
+        return (
+          <Tile key={k} cell={c} theme={theme} material={mats[c.terrain]} highlight={hlColor} hovered={!!hover && hover.q === c.q && hover.r === c.r} />
+        );
       })}
 
       {(["RED", "BLUE"] as const).map((side) => {

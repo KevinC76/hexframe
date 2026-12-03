@@ -1,9 +1,9 @@
 # HEXFRAME
 
 An **original** two-player hex-grid mech tactics game, built as a web proof of concept.
-Squads of procedurally built 3D mechs fight over three signal beacons. A shared Timeline decides who acts next: every action costs time.
+Squads of procedurally built 3D mechs fight over three signal beacons on one of three battlefields: Proving Grounds, Drift Field (deep space) and Lumen Lake (glowing forest). A shared Timeline decides who acts next: every action costs time.
 
-- **Online play by room code**: no login, no accounts.
+- **Online play by room code**: no login, no accounts. The room creator picks the map.
 - **Authoritative rules engine** (pure TypeScript, seeded dice, 35 tests including full randomized games).
 - **3D battlefield** with React Three Fiber: elevation, water, debris, static fields, rock spires, beacons, garrisons and upgrades.
 - **Relational persistence** (PostgreSQL + Prisma): an append-only match event log with snapshots.

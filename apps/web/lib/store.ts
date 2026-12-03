@@ -20,7 +20,7 @@ export type Mode =
 
 export interface FxItem {
   id: number;
-  kind: "BEAM" | "DAMAGE" | "BOOM" | "TEXT";
+  kind: "BEAM" | "DAMAGE" | "BOOM" | "TEXT" | "SPLASH";
   from?: Hex;
   to?: Hex;
   text?: string;
@@ -85,6 +85,10 @@ export const useGame = create<GameStore>((set, get) => ({
       if (e.t === "DAMAGE" && (e.amount as number) > 0) {
         const to = at(e.unitId);
         if (to) get().pushFx({ kind: "DAMAGE", to, text: `-${e.amount}`, color: "#ff6b6b" });
+      }
+      if (e.t === "MOVED" && e.to) {
+        const cell = (state ?? prev)?.map.hexes.find((c) => c.q === (e.to as Hex).q && c.r === (e.to as Hex).r);
+        if (cell?.terrain === "WATER") get().pushFx({ kind: "SPLASH", to: e.to as Hex });
       }
       if (e.t === "UNIT_DEFEATED" && e.hex) get().pushFx({ kind: "BOOM", to: e.hex as Hex });
       if (e.t === "GARRISON_DEFEATED") {
