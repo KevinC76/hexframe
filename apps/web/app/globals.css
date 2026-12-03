@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+:root {
+  --red: #ff4d5e;
+  --blue: #3fb8ff;
+  --ink: #e8edf5;
+  --panel: rgba(12, 16, 26, 0.82);
+}
+
+html,
+body {
+  height: 100%;
+  background: radial-gradient(ellipse at top, #1b2333 0%, #07090f 70%);
+  color: var(--ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  backdrop-filter: blur(6px);
+}
+
+.btn {
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-weight: 600;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: background 0.15s, transform 0.1s;
+}
+.btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: linear-gradient(180deg, #4b8cff, #2f5fd0);
+  border-color: #6aa0ff;
+}
+.btn-active {
+  outline: 2px solid #ffd35a;
+}
+
+.card3d {
+  transform-style: preserve-3d;
+  transition: transform 0.25s ease;
+}
+.card3d:hover {
+  transform: translateY(-14px) rotateX(10deg) scale(1.06);
+}
+
+.die {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-weight: 800;
+  animation: roll 0.5s ease-out;
+}
+@keyframes roll {
+  from {
+    transform: rotate(-360deg) scale(0.3);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(0) scale(1);
+    opacity: 1;
+  }
+}

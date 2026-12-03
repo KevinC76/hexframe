@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hexframe
+      POSTGRES_PASSWORD: hexframe
+      POSTGRES_DB: hexframe
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - hexframe-db:/var/lib/postgresql/data
+volumes:
+  hexframe-db:

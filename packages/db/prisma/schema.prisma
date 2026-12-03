@@ -1,0 +1,265 @@
+// HEXFRAME relational schema.
+// Content tables are seeded from packages/content and read-only at runtime.
+// Gameplay tables store rooms, seats and an append-only match event log.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────── Content ─────────────
+
+enum TraitKind {
+  FACTION
+  PILOT
+  TITLE
+  KEYWORD
+}
+
+enum AbilityType {
+  COMMAND
+  RESPONSE
+  ATTACK
+  ONGOING
+  SETUP
+}
+
+enum TacticsType {
+  ATTACK
+  COMMAND
+  RESPONSE
+}
+
+enum Terrain {
+  NONE
+  WATER
+  DEBRIS
+  STATIC_FIELD
+  IMPASSABLE
+}
+
+enum PlacementKind {
+  BASE
+  GARRISON
+  OBJECTIVE
+  UPGRADE
+  ENERGY
+}
+
+enum Side {
+  RED
+  BLUE
+}
+
+model Faction {
+  id    String @id
+  name  String @unique
+  units Unit[]
+}
+
+model Trait {
+  id      String        @id
+  name    String        @unique
+  kind    TraitKind
+  units   UnitTrait[]
+  tactics TacticsCard[]
+}
+
+model Unit {
+  id             String      @id
+  cardNumber     String      @unique
+  name           String
+  title          String
+  hp             Int
+  vp             Int
+  startTl        Int
+  isMassProduced Boolean     @default(false)
+  isCarrier      Boolean     @default(false)
+  modelKey       String
+  factionId      String
+  faction        Faction     @relation(fields: [factionId], references: [id])
+  traits         UnitTrait[]
+  weapons        Weapon[]
+  abilities      Ability[]
+}
+
+model UnitTrait {
+  unitId  String
+  traitId String
+  unit    Unit   @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  trait   Trait  @relation(fields: [traitId], references: [id], onDelete: Cascade)
+
+  @@id([unitId, traitId])
+}
+
+model Weapon {
+  id            String       @id
+  name          String
+  tlCost        Int
+  range         Int
+  strength      Int
+  isAreaPattern Boolean      @default(false)
+  aoePattern    Json?
+  ignoresLos    Boolean      @default(false)
+  effects       Json         @default("[]")
+  critEffect    Json         @default("[]")
+  unitId        String?
+  unit          Unit?        @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  tacticsCardId String?      @unique
+  tacticsCard   TacticsCard? @relation(fields: [tacticsCardId], references: [id], onDelete: Cascade)
+}
+
+model Ability {
+  id         String      @id
+  name       String
+  type       AbilityType
+  energyCost Int         @default(0)
+  trigger    String?
+  text       String
+  effect     Json
+  unitId     String
+  unit       Unit        @relation(fields: [unitId], references: [id], onDelete: Cascade)
+}
+
+model TacticsCard {
+  id              String      @id
+  name            String      @unique
+  type            TacticsType
+  tlCost          Int?
+  signatureTitle  String?
+  requiredTraitId String?
+  requiredTrait   Trait?      @relation(fields: [requiredTraitId], references: [id])
+  trigger         String?
+  text            String
+  effect          Json
+  weapon          Weapon?
+}
+
+model Map {
+  id        String     @id
+  name      String
+  radius    Int
+  hexes     MapHex[]
+  scenarios Scenario[]
+}
+
+model MapHex {
+  mapId     String
+  q         Int
+  r         Int
+  elevation Int     @default(0)
+  terrain   Terrain @default(NONE)
+  map       Map     @relation(fields: [mapId], references: [id], onDelete: Cascade)
+
+  @@id([mapId, q, r])
+}
+
+model Scenario {
+  id           String              @id
+  name         String
+  description  String
+  mapId        String
+  map          Map                 @relation(fields: [mapId], references: [id])
+  squadSize    Int
+  phases       Int                 @default(2)
+  usesCarriers Boolean             @default(false)
+  goals        Json
+  placements   ScenarioPlacement[]
+  rooms        Room[]
+}
+
+model ScenarioPlacement {
+  id         String        @id @default(cuid())
+  scenarioId String
+  kind       PlacementKind
+  side       Side?
+  q          Int
+  r          Int
+  payload    Json          @default("{}")
+  scenario   Scenario      @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
+
+  @@index([scenarioId])
+}
+
+// ───────────── Gameplay ─────────────
+
+enum RoomStatus {
+  LOBBY
+  DRAFT
+  PLAYING
+  FINISHED
+}
+
+model Room {
+  id         String           @id @default(cuid())
+  code       String           @unique
+  status     RoomStatus       @default(LOBBY)
+  scenarioId String
+  scenario   Scenario         @relation(fields: [scenarioId], references: [id])
+  createdAt  DateTime         @default(now())
+  expiresAt  DateTime
+  seats      RoomSeat[]
+  squads     SquadSelection[]
+  matches    Match[]
+
+  @@index([expiresAt])
+}
+
+model RoomSeat {
+  roomId          String
+  side            Side
+  displayName     String
+  playerTokenHash String
+  connected       Boolean  @default(false)
+  lastSeenAt      DateTime @default(now())
+  room            Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, side])
+}
+
+model SquadSelection {
+  roomId      String
+  side        Side
+  unitIds     Json
+  deckCardIds Json
+  room        Room   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@id([roomId, side])
+}
+
+model Match {
+  id         String          @id @default(cuid())
+  roomId     String
+  room       Room            @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  rngSeed    Int
+  startedAt  DateTime        @default(now())
+  endedAt    DateTime?
+  winnerSide Side?
+  finalVp    Json?
+  events     MatchEvent[]
+  snapshots  MatchSnapshot[]
+}
+
+model MatchEvent {
+  matchId   String
+  seq       Int
+  type      String
+  payload   Json
+  createdAt DateTime @default(now())
+  match     Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@id([matchId, seq])
+}
+
+model MatchSnapshot {
+  matchId String
+  seq     Int
+  state   Json
+  match   Match  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@id([matchId, seq])
+}

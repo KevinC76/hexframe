@@ -1,0 +1,114 @@
+"use client";
+import type { Command, GameEvent, GameState, Hex, Side } from "@hexframe/engine";
+import { create } from "zustand";
+
+export interface LobbyView {
+  code: string;
+  scenarioId: string;
+  seats: Record<Side, { name: string; connected: boolean } | null>;
+  squadsReady: Record<Side, boolean>;
+  started: boolean;
+}
+
+export type Mode =
+  | { kind: "NONE" }
+  | { kind: "ADVANCE" }
+  | { kind: "DASH" }
+  | { kind: "ATTACK"; optionIndex: number; rotation: number }
+  | { kind: "MOVE_ABILITY"; abilityId?: string; cardId?: string; distance: number }
+  | { kind: "FORCED_MOVE"; path: Hex[] };
+
+export interface FxItem {
+  id: number;
+  kind: "BEAM" | "DAMAGE" | "BOOM" | "TEXT";
+  from?: Hex;
+  to?: Hex;
+  text?: string;
+  color?: string;
+  born: number;
+}
+
+interface GameStore {
+  lobby: LobbyView | null;
+  you: Side | null;
+  state: GameState | null;
+  log: GameEvent[];
+  lastDice: { values: number[]; label: string } | null;
+  mode: Mode;
+  hover: Hex | null;
+  error: string | null;
+  fx: FxItem[];
+  setUpdate: (u: { lobby: LobbyView; you: Side; state: GameState | null; events: GameEvent[] }) => void;
+  setMode: (m: Mode) => void;
+  setHover: (h: Hex | null) => void;
+  setError: (e: string | null) => void;
+  pushFx: (f: Omit<FxItem, "id" | "born">) => void;
+  pruneFx: () => void;
+  pendingCommand: Command | null;
+}
+
+let fxId = 0;
+
+export const useGame = create<GameStore>((set, get) => ({
+  lobby: null,
+  you: null,
+  state: null,
+  log: [],
+  lastDice: null,
+  mode: { kind: "NONE" },
+  hover: null,
+  error: null,
+  fx: [],
+  pendingCommand: null,
+  setUpdate: ({ lobby, you, state, events }) => {
+    const prev = get().state;
+    let lastDice = get().lastDice;
+    for (const e of events) {
+      if (e.t === "DICE_ROLLED" || e.t === "DISARM_REROLL" || e.t === "EXTRA_DICE") {
+        lastDice = { values: e.dice as number[], label: e.t === "DICE_ROLLED" ? "Attack roll" : e.t === "EXTRA_DICE" ? "Extra dice" : "Disarm re-roll" };
+      }
+    }
+    // Visual effects derived from events.
+    for (const e of events) {
+      const at = (id: unknown) => {
+        const s = state ?? prev;
+        if (!s || typeof id !== "string") return undefined;
+        return s.units[id]?.hex ?? prev?.units[id]?.hex ?? s.garrisons[id]?.hex ?? prev?.garrisons[id]?.hex ?? undefined;
+      };
+      if (e.t === "ATTACK_DECLARED") {
+        for (const t of e.targetIds as string[]) {
+          const from = at(e.attackerId);
+          const to = at(t);
+          if (from && to) get().pushFx({ kind: "BEAM", from, to, color: "#ffd35a" });
+        }
+      }
+      if (e.t === "DAMAGE" && (e.amount as number) > 0) {
+        const to = at(e.unitId);
+        if (to) get().pushFx({ kind: "DAMAGE", to, text: `-${e.amount}`, color: "#ff6b6b" });
+      }
+      if (e.t === "UNIT_DEFEATED" && e.hex) get().pushFx({ kind: "BOOM", to: e.hex as Hex });
+      if (e.t === "GARRISON_DEFEATED") {
+        const to = prev?.garrisons[e.garrisonId as string]?.hex;
+        if (to) get().pushFx({ kind: "BOOM", to });
+      }
+    }
+    const keepMode = state?.pending?.kind === "FORCED_MOVE" && state.pending.awaiting === you;
+    set({
+      lobby,
+      you,
+      state,
+      lastDice,
+      log: [...get().log, ...events].slice(-200),
+      mode: keepMode ? { kind: "FORCED_MOVE", path: [] } : events.length ? { kind: "NONE" } : get().mode,
+    });
+  },
+  setMode: (mode) => set({ mode }),
+  setHover: (hover) => set({ hover }),
+  setError: (error) => set({ error }),
+  pushFx: (f) => set({ fx: [...get().fx, { ...f, id: ++fxId, born: performance.now() }] }),
+  pruneFx: () => {
+    const now = performance.now();
+    const fx = get().fx.filter((f) => now - f.born < 1600);
+    if (fx.length !== get().fx.length) set({ fx });
+  },
+}));

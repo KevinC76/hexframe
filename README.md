@@ -1,0 +1,68 @@
+# HEXFRAME
+
+An **original** two-player hex-grid mech tactics game, built as a web proof of concept.
+Squads of procedurally built 3D mechs fight over three signal beacons. A shared Timeline decides who acts next: every action costs time.
+
+- **Online play by room code**: no login, no accounts.
+- **Authoritative rules engine** (pure TypeScript, seeded dice, 35 tests including full randomized games).
+- **3D battlefield** with React Three Fiber: elevation, water, debris, static fields, rock spires, beacons, garrisons and upgrades.
+- **Relational persistence** (PostgreSQL + Prisma): an append-only match event log with snapshots.
+
+## Quick start
+
+Requirements: Node 20+, pnpm 10, Docker (optional, for Postgres).
+
+```bash
+pnpm install
+cp .env.example .env          # local defaults, no secrets needed for the POC
+pnpm dev                      # web on :3000, game server on :4000 (memory mode)
+```
+
+Open http://localhost:3000, create a room, and open the room code in a second browser (or a private window) to join.
+
+### With Postgres persistence
+```bash
+pnpm db:up                    # starts postgres:16 on 127.0.0.1:5432
+pnpm db:migrate               # creates the schema
+pnpm db:seed                  # loads the original units, cards and scenario
+pnpm dev
+```
+
+## Project layout
+| Path | What |
+|---|---|
+| `apps/web` | Next.js 15 client: lobby, squad builder, 3D match, rules, codex |
+| `apps/server` | Socket.IO game host (validation, rate limits, redaction, persistence) |
+| `packages/engine` | Pure rules engine and tests |
+| `packages/content` | Original factions, units, Tactics cards, map and scenario |
+| `packages/db` | Prisma schema and seed script |
+| `design-docs/` | Requirements, rules, rules matrix, architecture |
+| `scripts/ip-guard.ts` | Fails the build if franchise terms slip into the repo |
+
+## Scripts
+```bash
+pnpm test        # engine test suite
+pnpm typecheck   # all packages
+pnpm ip-guard    # original-IP check
+pnpm build       # production build
+pnpm --filter @hexframe/server smoke   # 2-client socket test (server must be running)
+pnpm --filter @hexframe/web e2e        # Playwright browser test (web + server running)
+```
+
+## How to play (short)
+1. Each player picks 3 units and 9 Tactics cards (or a preset).
+2. Units activate in Timeline order. Each activation takes one Primary Action (Attack, Dash, Energize or Rescue), plus a free Advance, Command abilities and up to one card.
+3. Every action pushes the unit's token along the Timeline, so cheap actions mean acting again sooner.
+4. Score VP by defeating units (their VP value), destroying enemy Garrisons (2), rescuing your own Garrisons (2) and holding beacons at the end of each Phase (3 each).
+5. After 2 Phases, the most VP wins.
+
+Full rules: [`design-docs/RULES.md`](design-docs/RULES.md), also shown in-game at `/rules`.
+
+## Status
+POC. Carriers, Remote Weapon Systems and Reinforcements are designed but not built yet (see `design-docs/RULES_MATRIX.md`).
+
+## Working with AI agents
+This repo ships a harness for coding agents: `CLAUDE.md` (hard rules), `.claude/settings.json` (deny list), and `.claude/hooks/guard-bash.mjs` (blocks destructive or secret-reading shell commands). Keep them in place.
+
+## Legal
+All game content (names, factions, units, cards, map, 3D models) is original to this project. The mechanics follow the common hex-and-timeline tactics genre. See `ASSETS.md` for third-party assets (currently none).
