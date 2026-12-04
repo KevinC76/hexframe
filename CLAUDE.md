@@ -6,10 +6,22 @@ Read `design-docs/REQUIREMENTS.md`, `design-docs/RULES.md` and `design-docs/ARCH
 ## Hard rules (never break these)
 
 ### Intellectual property
-- **Original IP only.** Never add names, characters, factions, unit designs, logos, art, card text, sounds or 3D models from any existing franchise or commercial game.
+The repository is **public**. Two zones apply:
+
+- **Committed code and content (public): original IP only.** Never commit names, characters, factions, unit designs, logos, art, card text, sounds or 3D models from any existing franchise or commercial game.
   `scripts/ip-guard.ts` holds the denylist. Run `pnpm ip-guard` before you finish any task that touches content, assets, docs or UI text.
-- **Never download, scrape or hotlink third-party game assets** (for example official product sites or fan wikis).
-- External assets must be **CC0 or MIT** only. Record each one in `ASSETS.md` (source URL, license, author, date) *before* use.
+- **Local-only zone (personal use): Gundam Assemble / Gundam assets are allowed.** The owner may use official or fan-made Gundam Assemble and Gundam material (3D models, tokens, unit names, card names and text, art) for personal play, but only in these git-ignored folders:
+  - `assets/Models/` → `apps/web/public/local-models/` (unit `.glb` models, `pnpm models:local`)
+  - `assets/Token/` → `apps/web/public/local-tokens/` (token STL files, `pnpm tokens:local`)
+  - `assets/Content/` (local name/card-text overrides, when that loader exists)
+
+  Rules for this zone:
+  - The owner supplies the files. Claude may write loaders, converters and configuration for them, and may read and inspect them, but must not download, scrape or hotlink them.
+  - Never commit or push anything from this zone. Never `git add -f` it, and never move it into tracked folders. Before every commit, check `git status` for stray copies.
+  - Committed code may only refer to it generically ("local models", "local tokens") and must keep working when it is absent, by falling back to the original pieces.
+  - The license and IP risk of these files is the owner's responsibility, as noted in `ASSETS.md`.
+- **Never download, scrape or hotlink third-party game assets** (for example official product sites or fan wikis). This applies to both zones: the owner downloads local-zone files themselves.
+- External assets that are **committed** must be **CC0 or MIT** only. Record each one in `ASSETS.md` (source URL, license, author, date) *before* use.
 - `Docs/` holds third-party reference material. It is git-ignored. macOS paths are case-insensitive, so never create a `docs/` folder (it IS `Docs/`); project docs live in `design-docs/`. Never copy its text or images into the repo. Write rules in our own words in `design-docs/RULES.md`.
 
 ### Safety and destructive actions
