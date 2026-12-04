@@ -11,7 +11,8 @@
     "ip-guard": "tsx scripts/ip-guard.ts",
     "db:up": "docker compose up -d db",
     "db:migrate": "pnpm --filter @hexframe/db migrate",
-    "db:seed": "pnpm --filter @hexframe/db seed"
+    "db:seed": "pnpm --filter @hexframe/db seed",
+    "tokens:local": "tsx scripts/local-tokens.ts"
   },
   "devDependencies": {
     "tsx": "^4.19.0",

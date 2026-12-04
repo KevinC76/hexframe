@@ -30,6 +30,14 @@ pnpm db:seed                  # loads the original units, cards and scenario
 pnpm dev
 ```
 
+## Optional: your own token models (local only)
+You can swap the procedural pickups, beacons, garrisons and base for your own **binary STL** tokens:
+1. Put the files in `assets/Token/` with these names: `shield-up`, `speed-up`, `strength-up`, `energy`, `objective-1..4`, `garrison`, `launch-zone` (and optionally `back-side`), all `.stl`.
+2. Run `pnpm tokens:local`. It checks the files, copies them to `apps/web/public/local-tokens/` and creates `assets/Token/colors.json`.
+3. Edit `assets/Token/colors.json` to set the colour of each print layer (keyed by layer height in mm; `$side` = team colour, `$controller` = objective controller). Run `pnpm tokens:local` again after editing.
+
+Both folders are git-ignored: third-party models stay on your machine and are never committed or pushed. Without them the game uses its built-in pieces.
+
 ## Project layout
 | Path | What |
 |---|---|

@@ -1,0 +1,14 @@
+{
+  "_help": "Colour per print layer, keyed by layer height in mm (top surface). '$side' = owning team colour, '$controller' = objective controller (neutral when unowned). Copied to assets/Token/colors.json on first run of `pnpm tokens:local`; edit that copy.",
+  "shield-up": { "1": "#1b1f27", "1.6": "#3fa9ff", "2": "#f2f4f8" },
+  "speed-up": { "1": "#1b1f27", "1.6": "#36d27a", "2": "#f2f4f8" },
+  "strength-up": { "1": "#1b1f27", "1.6": "#ff8a3d", "2": "#f2f4f8" },
+  "back-side": { "1": "#1b1f27", "1.6": "#8b93a3", "2": "#f2f4f8" },
+  "energy": { "2": "#1b1f27", "3": "#ffd23f" },
+  "garrison": { "0": "#1b1f27", "2": "#1b1f27", "3": "#9aa3b2", "4": "$side" },
+  "launch-zone": { "1": "#1b1f27", "2": "#1b1f27", "2.6": "#9aa3b2", "3": "$side" },
+  "objective-1": { "0": "#1b1f27", "2": "#1b1f27", "2.6": "$controller", "3": "#f2f4f8", "4": "#f2f4f8" },
+  "objective-2": { "0": "#1b1f27", "2": "#1b1f27", "2.6": "$controller", "3": "#f2f4f8", "4": "#f2f4f8" },
+  "objective-3": { "0": "#1b1f27", "2": "#1b1f27", "2.6": "$controller", "3": "#f2f4f8", "4": "#f2f4f8" },
+  "objective-4": { "0": "#1b1f27", "2": "#1b1f27", "2.6": "$controller", "3": "#f2f4f8", "4": "#f2f4f8" }
+}

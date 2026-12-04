@@ -8,6 +8,7 @@ import { Vector3, type Group, type Mesh } from "three";
 import { onHexClick, useHighlights } from "@/lib/interaction";
 import { ATTACK_TOTAL_MS, IMPACT_MS, STEP_MS, useGame, type FxItem } from "@/lib/store";
 import { AttackLayer } from "./AttackFx";
+import { LocalToken, useLocalTokens } from "./LocalTokens";
 import { Mech } from "./Mech";
 import { TextSprite } from "./TextSprite";
 import { Backdrop, Particles, Tile, topY, Underlay, useTileMaterials } from "./terrain";
@@ -21,19 +22,24 @@ export function worldPos(s: GameState, h: Hex): Vector3 {
   return new Vector3(p.x, topY(cell), p.y);
 }
 
-function Beacon({ pos, color }: { pos: Vector3; color: string }) {
+function Beacon({ pos, color, token, tokens }: { pos: Vector3; color: string; token: string; tokens: ReturnType<typeof useLocalTokens> }) {
   const ref = useRef<Mesh>(null);
+  const hasToken = !!tokens?.tokens.includes(token);
   useFrame(({ clock }) => {
     if (ref.current) ref.current.rotation.y = clock.getElapsedTime() * 0.8;
   });
   return (
     <group position={pos}>
-      <mesh position={[0, 0.35, 0]}>
-        <cylinderGeometry args={[0.12, 0.22, 0.7, 6]} />
-        <meshStandardMaterial color="#8a93a6" flatShading />
-      </mesh>
-      <mesh ref={ref} position={[0, 0.85, 0]}>
-        <octahedronGeometry args={[0.2, 0]} />
+      {hasToken ? (
+        <LocalToken manifest={tokens} name={token} vars={{ controller: color }} fallback={null} />
+      ) : (
+        <mesh position={[0, 0.35, 0]}>
+          <cylinderGeometry args={[0.12, 0.22, 0.7, 6]} />
+          <meshStandardMaterial color="#8a93a6" flatShading />
+        </mesh>
+      )}
+      <mesh ref={ref} position={[0, hasToken ? 0.75 : 0.85, 0]}>
+        <octahedronGeometry args={[hasToken ? 0.14 : 0.2, 0]} />
         <meshStandardMaterial color={color} emissive={color} emissiveIntensity={2.2} />
       </mesh>
       <pointLight position={[0, 1, 0]} color={color} intensity={2} distance={3} />
@@ -41,28 +47,41 @@ function Beacon({ pos, color }: { pos: Vector3; color: string }) {
   );
 }
 
-function Pickup({ pos, kind }: { pos: Vector3; kind: string }) {
+function Pickup({ pos, kind, tokens }: { pos: Vector3; kind: string; tokens: ReturnType<typeof useLocalTokens> }) {
   const ref = useRef<Group>(null);
+  const name = kind === "ENERGY" ? "energy" : `${kind.toLowerCase()}-up`;
+  const hasToken = !!tokens?.tokens.includes(name);
   useFrame(({ clock }) => {
     if (!ref.current) return;
+    if (hasToken) {
+      // A physical token lies on the hex and gently bobs so it reads as collectable.
+      ref.current.position.y = pos.y + 0.03 + Math.sin(clock.getElapsedTime() * 2) * 0.03;
+      return;
+    }
     ref.current.rotation.y = clock.getElapsedTime() * 1.5;
     ref.current.position.y = pos.y + 0.35 + Math.sin(clock.getElapsedTime() * 2) * 0.06;
   });
   const color = kind === "SHIELD" ? "#59d1ff" : kind === "SPEED" ? "#7dff8a" : kind === "STRENGTH" ? "#ff8a4d" : "#ffe14d";
   return (
     <group ref={ref} position={[pos.x, pos.y + 0.35, pos.z]}>
-      <mesh>
-        {kind === "SHIELD" ? (
-          <torusGeometry args={[0.16, 0.05, 6, 6]} />
-        ) : kind === "SPEED" ? (
-          <coneGeometry args={[0.14, 0.3, 4]} />
-        ) : kind === "STRENGTH" ? (
-          <boxGeometry args={[0.22, 0.22, 0.22]} />
-        ) : (
-          <octahedronGeometry args={[0.16, 0]} />
-        )}
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.2} flatShading />
-      </mesh>
+      <LocalToken
+        manifest={tokens}
+        name={name}
+        fallback={
+          <mesh>
+            {kind === "SHIELD" ? (
+              <torusGeometry args={[0.16, 0.05, 6, 6]} />
+            ) : kind === "SPEED" ? (
+              <coneGeometry args={[0.14, 0.3, 4]} />
+            ) : kind === "STRENGTH" ? (
+              <boxGeometry args={[0.22, 0.22, 0.22]} />
+            ) : (
+              <octahedronGeometry args={[0.16, 0]} />
+            )}
+            <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.2} flatShading />
+          </mesh>
+        }
+      />
     </group>
   );
 }
@@ -255,6 +274,7 @@ function Scene() {
   const hl = useHighlights();
   const hover = useGame((x) => x.hover);
   const theme = themeFor(s.scenarioId);
+  const tokens = useLocalTokens();
   const mats = useTileMaterials(theme);
 
   const pathKeys = useMemo(() => new Set(hl.path.map(key)), [hl.path]);
@@ -299,20 +319,38 @@ function Scene() {
         const p = worldPos(s, s.bases[side]);
         return (
           <group key={side} position={p}>
-            <mesh position={[0, 0.08, 0]}>
-              <cylinderGeometry args={[0.85, 0.9, 0.16, 6]} />
-              <meshStandardMaterial color="#20242c" flatShading />
-            </mesh>
-            <mesh position={[0, 0.17, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 6]}>
-              <ringGeometry args={[0.5, 0.75, 6]} />
-              <meshBasicMaterial color={SIDE_COLOR[side]} />
-            </mesh>
+            <LocalToken
+              manifest={tokens}
+              name="launch-zone"
+              vars={{ side: SIDE_COLOR[side] }}
+              rotation={side === "RED" ? 0 : Math.PI}
+              fallback={
+                <>
+                  <mesh position={[0, 0.08, 0]}>
+                    <cylinderGeometry args={[0.85, 0.9, 0.16, 6]} />
+                    <meshStandardMaterial color="#20242c" flatShading />
+                  </mesh>
+                  <mesh position={[0, 0.17, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 6]}>
+                    <ringGeometry args={[0.5, 0.75, 6]} />
+                    <meshBasicMaterial color={SIDE_COLOR[side]} />
+                  </mesh>
+                </>
+              }
+            />
           </group>
         );
       })}
 
       {Object.values(s.objectives).map((o) =>
-        o.hex ? <Beacon key={o.id} pos={worldPos(s, o.hex)} color={o.controller ? SIDE_COLOR[o.controller] : "#e8edf5"} /> : null,
+        o.hex ? (
+          <Beacon
+            key={o.id}
+            pos={worldPos(s, o.hex)}
+            color={o.controller ? SIDE_COLOR[o.controller] : "#e8edf5"}
+            token={`objective-${Math.min(4, Object.keys(s.objectives).sort().indexOf(o.id) + 1)}`}
+            tokens={tokens}
+          />
+        ) : null,
       )}
 
       {Object.values(s.garrisons).map((g) => {
@@ -320,14 +358,23 @@ function Scene() {
         const targeted = hl.targets.has(g.id);
         return (
           <group key={g.id} position={p} onClick={(e) => (e.stopPropagation(), onHexClick(g.hex))}>
-            <mesh position={[0, 0.2, 0]}>
-              <boxGeometry args={[0.6, 0.4, 0.5]} />
-              <meshStandardMaterial color="#596273" flatShading />
-            </mesh>
-            <mesh position={[0, 0.48, 0]}>
-              <boxGeometry args={[0.3, 0.16, 0.3]} />
-              <meshStandardMaterial color={SIDE_COLOR[g.side]} emissive={SIDE_COLOR[g.side]} emissiveIntensity={0.6} />
-            </mesh>
+            <LocalToken
+              manifest={tokens}
+              name="garrison"
+              vars={{ side: SIDE_COLOR[g.side] }}
+              fallback={
+                <>
+                  <mesh position={[0, 0.2, 0]}>
+                    <boxGeometry args={[0.6, 0.4, 0.5]} />
+                    <meshStandardMaterial color="#596273" flatShading />
+                  </mesh>
+                  <mesh position={[0, 0.48, 0]}>
+                    <boxGeometry args={[0.3, 0.16, 0.3]} />
+                    <meshStandardMaterial color={SIDE_COLOR[g.side]} emissive={SIDE_COLOR[g.side]} emissiveIntensity={0.6} />
+                  </mesh>
+                </>
+              }
+            />
             {targeted && (
               <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
                 <ringGeometry args={[0.6, 0.75, 24]} />
@@ -339,7 +386,7 @@ function Scene() {
       })}
 
       {Object.values(s.pickups).map((p) => (
-        <Pickup key={p.id} pos={worldPos(s, p.hex)} kind={p.kind} />
+        <Pickup key={p.id} pos={worldPos(s, p.hex)} kind={p.kind} tokens={tokens} />
       ))}
 
       {Object.values(s.units)
