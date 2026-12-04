@@ -42,6 +42,14 @@ You can swap the procedural pickups, beacons, garrisons and base for your own **
 
 Both folders are git-ignored: third-party models stay on your machine and are never committed or pushed. Without them the game uses its built-in pieces.
 
+## Optional: your own unit models (local only)
+You can replace the built-in procedural mechs with your own **.glb** models:
+1. Put the files in `assets/Models/`, named after the unit id (`ma-lancer.glb`, `ad-ravager.glb`, …). Run `pnpm models:local` once to see the unit ids and create `assets/Models/models.json`.
+2. In `models.json`, set per unit: `file`, `height` (world units, default 1.9), `rotationY` (degrees, to face forward), `yOffset`, `tint` (team-colour glow, 0–1) and an optional looping `animation` clip.
+3. Run `pnpm models:local` again. It checks each file is a valid binary glTF and copies it to `apps/web/public/local-models/`.
+
+Both folders are git-ignored: downloaded or fan-made models stay on your machine and are never committed or pushed. Units without a model keep the original procedural mech. Movement, lunge, recoil and hit shake still work because they animate the piece, not the model.
+
 ## Project layout
 | Path | What |
 |---|---|

@@ -8,6 +8,7 @@ import { Vector3, type Group, type Mesh } from "three";
 import { onHexClick, useHighlights } from "@/lib/interaction";
 import { ATTACK_TOTAL_MS, IMPACT_MS, STEP_MS, useGame, type FxItem } from "@/lib/store";
 import { AttackLayer } from "./AttackFx";
+import { LocalMech, useLocalModels } from "./LocalModels";
 import { LocalToken, useLocalTokens } from "./LocalTokens";
 import { Mech } from "./Mech";
 import { TextSprite } from "./TextSprite";
@@ -147,6 +148,7 @@ function Pickup({ pos, kind, tokens }: { pos: Vector3; kind: string; tokens: Ret
 function UnitPiece({ s, id, targeted }: { s: GameState; id: string; targeted: boolean }) {
   const u = s.units[id]!;
   const def = CONTENT.units[u.defId]!;
+  const models = useLocalModels();
   const target = worldPos(s, u.hex!);
   const ref = useRef<Group>(null);
   const body = useRef<Group>(null);
@@ -232,9 +234,17 @@ function UnitPiece({ s, id, targeted }: { s: GameState; id: string; targeted: bo
         </mesh>
       )}
       <group ref={body} rotation={[0, restFacing, 0]}>
-        <group scale={1.5}>
-          <Mech modelKey={def.modelKey} color={BODY[u.side]} accent={SIDE_COLOR[u.side]} active={active} facing={0} />
-        </group>
+        <LocalMech
+          manifest={models}
+          unitId={u.defId}
+          accent={SIDE_COLOR[u.side]}
+          active={active}
+          fallback={
+            <group scale={1.5}>
+              <Mech modelKey={def.modelKey} color={BODY[u.side]} accent={SIDE_COLOR[u.side]} active={active} facing={0} />
+            </group>
+          }
+        />
       </group>
       {u.carrying && <DataCore position={[0, 2.15, 0]} scale={0.8} />}
       <TextSprite

@@ -16,4 +16,5 @@ Every external asset or skill must be listed here **before** use. Allowed licens
 ## Local-only (never committed)
 | Item | Where | Rule |
 |---|---|---|
+| User-supplied unit models (.glb) | `assets/Models/` → `apps/web/public/local-models/` (both git-ignored) | Personal/local use only. License and IP are the owner's responsibility; not distributed with this repo. Loaded only if present (`scripts/local-models.ts`, `components/three/LocalModels.tsx`). |
 | User-supplied STL tokens | `assets/Token/` → `apps/web/public/local-tokens/` (both git-ignored) | Personal/local use only. License and IP are the owner's responsibility; not distributed with this repo. The committed code only loads them if they exist (`scripts/local-tokens.ts`, `components/three/LocalTokens.tsx`). |

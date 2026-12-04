@@ -17,3 +17,6 @@ test-results/
 # Third-party STL tokens: local/personal use only, never commit (license + IP unknown).
 assets/Token/
 apps/web/public/local-tokens/
+# User-supplied 3D unit models (e.g. downloaded fan models): local/personal use only, never commit.
+assets/Models/
+apps/web/public/local-models/
