@@ -1,0 +1,23 @@
+# Keep the build context small and free of secrets / third-party reference material.
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/coverage
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+.git
+.claude
+.env
+.env.*
+!.env.example
+Docs
+*.log
+.DS_Store
+
+# Raw local-only sources. Their installed copies in apps/web/public/local-*/ ARE included,
+# so a locally built image shows your own models/tokens (run `pnpm models:local` / `pnpm tokens:local` first).
+assets/Token
+assets/Models
+assets/Content

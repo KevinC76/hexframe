@@ -27,7 +27,28 @@ pnpm dev                      # web on :3000, game server on :4000 (memory mode)
 
 Open http://localhost:3000, create a room, and open the room code in a second browser (or a private window) to join.
 
-### With Postgres persistence
+### Run with Docker (everything in containers)
+Requirements: Docker with Compose v2. No Node or pnpm needed.
+```bash
+docker compose up --build      # Postgres + schema/seed + game server + web
+```
+Open http://localhost:3000. The services:
+
+| Service | What it does | Port |
+|---|---|---|
+| `db` | Postgres 16 (data in the `hexframe-db` volume) | 127.0.0.1:5432 |
+| `setup` | One-shot: creates/updates the schema (`prisma db push`) and loads the original content, then exits | – |
+| `server` | Authoritative Socket.IO game server, persistence on | 127.0.0.1:4000 |
+| `web` | Next.js production build | 127.0.0.1:3000 |
+
+Settings (shell env or a `.env` next to `docker-compose.yml`):
+- `HEXFRAME_BIND=0.0.0.0` publishes the web and server ports on your network (default: this machine only).
+- `PUBLIC_WEB_URL` / `PUBLIC_SERVER_URL`: the URLs players' browsers use. For LAN play set both to your machine's address, e.g. `http://192.168.1.20:3000` and `http://192.168.1.20:4000`, then `docker compose up --build` again (the server URL is baked into the web build).
+- `POSTGRES_PASSWORD`: change it for anything beyond local play.
+
+Stop with `docker compose down`; your matches stay in the volume. Local-only models and tokens are included in the image if you ran `pnpm models:local` / `pnpm tokens:local` before building.
+
+### With Postgres persistence (local Node)
 ```bash
 pnpm db:up                    # starts postgres:16 on 127.0.0.1:5432
 pnpm db:migrate               # creates the schema
