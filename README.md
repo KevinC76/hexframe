@@ -3,6 +3,7 @@
 An **original** two-player hex-grid mech tactics game, built as a web proof of concept.
 Squads of procedurally built 3D mechs fight over three signal beacons on one of three battlefields: Proving Grounds, Drift Field (deep space) and Lumen Lake (glowing forest). A shared Timeline decides who acts next: every action costs time.
 
+- **Hangar & deck builder**: pick units from a roster with a rotating 3D preview of each model (your local model if installed), full stats, weapons and abilities, and numbered squad slots; build the Tactics deck with type filters, a large card inspector, lock reasons and Auto-fill.
 - **Online play by room code**: no login, no accounts. The room creator picks the map and the match settings:
   - **3v3, 4v4 or 5v5** squads;
   - objective mode: **Beacon Control**, **Prime Beacon** (centre beacon worth 6 VP) or **Salvage Run** (carry data cores home for 4 VP);

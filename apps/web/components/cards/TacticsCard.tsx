@@ -176,7 +176,7 @@ export function TacticsCard({ card, disabledReason, playable, selected, onClick,
             {card.tlCost ?? "–"}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate font-black uppercase leading-tight tracking-wide text-white">{card.name}</div>
+            <div className={`font-black uppercase leading-tight tracking-wide text-white ${size === "sm" ? "line-clamp-2 text-[0.95em]" : "truncate"}`}>{card.name}</div>
             <div className="text-[0.8em] uppercase tracking-[0.18em] opacity-80">{pal.label}</div>
           </div>
           <TypeIcon type={card.type} />

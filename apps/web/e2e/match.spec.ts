@@ -44,7 +44,24 @@ test("two players create, join, draft and start a 3D match", async ({ browser })
   await expect(b.getByRole("button", { name: `${SIZE}v${SIZE}` })).toBeDisabled();
   await a.screenshot({ path: `${SHOTS}/1-lobby.png` });
 
+  // Hangar: inspecting a unit shows its 3D model and details; it can then be added to the squad.
+  const hangar = a.getByTestId("hangar");
+  await hangar.getByRole("button", { name: /^Seraph Array/ }).click();
+  await expect(hangar.getByTestId("unit-preview").locator("canvas")).toBeVisible();
+  await expect(hangar.getByRole("heading", { name: "Seraph Array" })).toBeVisible();
+  await a.getByTestId("add-unit").click();
+  await expect(a.getByTestId("squad-slots")).toContainText("Seraph Array");
+  await a.waitForTimeout(800);
+  await hangar.screenshot({ path: `${SHOTS}/1b-hangar.png` });
+
   await a.getByRole("button", { name: "Meridian Accord", exact: true }).click();
+  // Deck builder: clear, then auto-fill back to a full legal deck.
+  const deckBox = a.getByTestId("deck-builder");
+  await deckBox.getByRole("button", { name: "Clear" }).click();
+  await expect(a.getByTestId("deck-count")).toHaveText("0/9");
+  await deckBox.getByRole("button", { name: "Auto-fill" }).click();
+  await expect(a.getByTestId("deck-count")).toHaveText("9/9");
+  await deckBox.screenshot({ path: `${SHOTS}/1c-deck.png` });
   await a.getByRole("button", { name: "Lock in squad" }).click();
   await b.getByRole("button", { name: "Ashen Dominion", exact: true }).click();
   await b.getByRole("button", { name: "Lock in squad" }).click();

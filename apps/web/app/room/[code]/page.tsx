@@ -1,8 +1,9 @@
 "use client";
 import { MapPicker } from "@/components/MapPicker";
-import { TacticsCard } from "@/components/cards/TacticsCard";
+import { cardLock, DeckBuilder, DECK_SIZE } from "@/components/hangar/DeckBuilder";
+import { Hangar } from "@/components/hangar/Hangar";
 import { ActionDock, CursorHint, useKeyboardControls, WeaponPicker } from "@/components/hud/Controls";
-import { CONTENT, PRESET_SQUADS, presetSquad } from "@hexframe/content";
+import { CONTENT } from "@hexframe/content";
 import { MatchSettings } from "@/components/MatchSettings";
 import { MODE_INFO, validateSquad, type GameEvent, type GameState, type MatchOptions, type Side } from "@hexframe/engine";
 import dynamic from "next/dynamic";
@@ -67,18 +68,11 @@ function Lobby({ lobby }: { lobby: LobbyView }) {
   const [msg, setMsg] = useState<string | null>(null);
   const submitted = lobby.squadsReady[you];
   const errors = useMemo(() => validateSquad(CONTENT, scenario, { unitIds: units, deck }), [units, deck, scenario]);
-  const titles = new Set(units.map((u) => CONTENT.units[u]!.title));
-  const traits = new Set(units.flatMap((u) => CONTENT.units[u]!.traits));
-  const eligible = Object.values(CONTENT.tactics).filter(
-    (c) => (!c.signatureTitle || titles.has(c.signatureTitle)) && (!c.requiredTrait || traits.has(c.requiredTrait)),
-  );
-
-  const addUnit = (id: string) => {
-    if (units.length >= scenario.squadSize) return;
-    if (units.includes(id) && !CONTENT.units[id]!.massProduced) return;
-    setUnits([...units, id]);
+  // Changing the squad drops cards it no longer allows (signature / trait cards).
+  const updateUnits = (next: string[]) => {
+    setUnits(next);
+    setDeck(deck.filter((id) => !cardLock(CONTENT.tactics[id]!, next)));
   };
-  const toggleCard = (id: string) => setDeck(deck.includes(id) ? deck.filter((c) => c !== id) : deck.length < 9 ? [...deck, id] : deck);
   const pickMap = async (scenarioId: string) => {
     if (scenarioId === lobby.scenarioId) return;
     const res = await emitAck("room:setScenario", { scenarioId });
@@ -154,72 +148,16 @@ function Lobby({ lobby }: { lobby: LobbyView }) {
         <div className="panel p-6 text-center">Squad locked in. Waiting for the opponent…</div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm opacity-70">Quick presets:</span>
-            {(Object.keys(PRESET_SQUADS) as (keyof typeof PRESET_SQUADS)[]).map((k) => (
-              <button
-                key={k}
-                className="btn"
-                onClick={() => {
-                  const p = presetSquad(k, lobby.options.squadSize);
-                  setUnits(p.unitIds);
-                  setDeck(p.deck);
-                }}
-              >
-                {k === "accord" ? "Meridian Accord" : "Ashen Dominion"}
-              </button>
-            ))}
-          </div>
-          <section className="panel space-y-2 p-4">
-            <div className="flex items-baseline justify-between">
-              <h2 className="font-bold">
-                Squad ({units.length}/{scenario.squadSize})
-              </h2>
-              <button className="btn" onClick={() => (setUnits([]), setDeck([]))}>
-                Clear
-              </button>
+          <Hangar units={units} setUnits={updateUnits} setDeck={setDeck} size={scenario.squadSize} />
+          <DeckBuilder units={units} deck={deck} setDeck={setDeck} />
+          <div className="panel sticky bottom-3 z-10 flex items-center gap-3 p-3 shadow-2xl">
+            <div className="text-sm">
+              <b>{units.length}</b>/{scenario.squadSize} units · <b>{deck.length}</b>/{DECK_SIZE} cards
             </div>
-            <div className="flex flex-wrap gap-2">
-              {units.map((id, i) => (
-                <button key={i} className="btn" onClick={() => setUnits(units.filter((_, j) => j !== i))}>
-                  {i + 1}. {CONTENT.units[id]!.name} ✕
-                </button>
-              ))}
-            </div>
-            <p className="text-xs opacity-60">Order matters: units sharing a Timeline space act in this order.</p>
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
-              {Object.values(CONTENT.units).map((u) => (
-                <button key={u.id} className="panel p-3 text-left text-xs hover:ring-1 hover:ring-white/30" onClick={() => addUnit(u.id)}>
-                  <div className="text-sm font-black">{u.name}</div>
-                  <div className="opacity-70">
-                    {u.title} · {u.factionId === "accord" ? "Meridian Accord" : "Ashen Dominion"}
-                    {u.massProduced && " · Mass Produced"}
-                  </div>
-                  <div className="mt-1">
-                    HP {u.hp} · VP {u.vp} · TL {u.startTl}
-                  </div>
-                  {u.weapons.map((w) => (
-                    <div key={w.id} className="opacity-80">
-                      ▸ {w.name}: TL{w.tlCost} {w.aoe ? "SP" : `R${w.range}`} S{w.strength}
-                    </div>
-                  ))}
-                </button>
-              ))}
-            </div>
-          </section>
-          <section className="panel space-y-2 p-4">
-            <h2 className="font-bold">Tactics deck ({deck.length}/9)</h2>
-            <div className="flex flex-wrap gap-3">
-              {eligible.map((c) => (
-                <TacticsCard key={c.id} card={c} size="sm" selected={deck.includes(c.id)} onClick={() => toggleCard(c.id)} />
-              ))}
-            </div>
-          </section>
-          <div className="flex items-center gap-3">
-            <button className="btn btn-primary px-6 py-2" disabled={errors.length > 0} onClick={submit}>
+            <span className={`text-xs ${errors.length ? "text-amber-300" : "text-emerald-300"}`}>{msg ?? errors[0] ?? "Ready to deploy."}</span>
+            <button className="btn btn-primary ml-auto px-6 py-2" disabled={errors.length > 0} onClick={submit}>
               Lock in squad
             </button>
-            <span className="text-xs text-amber-300">{errors[0] ?? msg}</span>
           </div>
         </>
       )}
