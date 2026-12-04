@@ -65,5 +65,7 @@ test("combat: attacks animate, dice roll and damage lands", async ({ browser }) 
     } else await p.waitForTimeout(60);
   }
   expect(attacks).toBeGreaterThan(0);
+  // The 3D dice tray settled and shows the rolled values.
+  await expect(attacker!.getByTestId("dice-values")).toBeVisible();
   expect(errors, errors.join("\n")).toEqual([]);
 });

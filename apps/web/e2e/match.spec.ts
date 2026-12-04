@@ -19,7 +19,7 @@ test("two players create, join, draft and start a 3D match", async ({ browser })
 
   await a.goto("/");
   await a.getByPlaceholder("e.g. Nova").fill("Nova");
-  if (process.env.E2E_MAP) await a.getByRole("radio", { name: process.env.E2E_MAP }).click();
+  await a.getByRole("radio", { name: process.env.E2E_MAP ?? "Lumen Lake" }).click();
   await a.getByRole("button", { name: "Create room" }).click();
   await a.waitForURL(/\/room\/[A-Z0-9]{6}$/);
   const code = a.url().split("/").pop()!;
@@ -31,6 +31,9 @@ test("two players create, join, draft and start a 3D match", async ({ browser })
   await b.waitForURL(new RegExp(`/room/${code}$`));
 
   await expect(a.getByText(code)).toBeVisible();
+  // The joining player sees the creator's map choice.
+  await expect(b.getByText(/Battlefield: Lumen Lake|Battlefield: /)).toBeVisible();
+  await expect(b.getByRole("radio", { checked: true })).toHaveAccessibleName(process.env.E2E_MAP ?? "Lumen Lake");
   await a.screenshot({ path: `${SHOTS}/1-lobby.png` });
 
   await a.getByRole("button", { name: "Meridian Accord", exact: true }).click();
@@ -46,8 +49,22 @@ test("two players create, join, draft and start a 3D match", async ({ browser })
   await a.screenshot({ path: `${SHOTS}/2-match-red.png` });
   await b.screenshot({ path: `${SHOTS}/3-match-blue.png` });
 
-  // The active player energizes via the HUD.
   const active = (await a.getByText("Your move").isVisible()) ? a : b;
+
+  // Simplified movement: Advance hexes are highlighted without choosing a mode; one click moves.
+  await expect(active.getByTestId("action-dock")).toContainText("teal = Advance");
+  const moved = await active.evaluate(() => (window as unknown as { __hexframe: { clickFirstMove(): boolean } }).__hexframe.clickFirstMove());
+  expect(moved).toBe(true);
+  await expect(active.getByText(/advances/)).toBeVisible();
+
+  // Cards: the hand is a fan; clicking a card opens its detail view.
+  const firstCard = active.getByTestId("hand").getByRole("button").first();
+  await firstCard.click();
+  await expect(active.getByRole("button", { name: /Play card|Choose target|Choose hex/ })).toBeVisible();
+  await active.screenshot({ path: `${SHOTS}/3b-card-detail.png` });
+  await active.getByRole("button", { name: "Close" }).click();
+
+  // The remaining primary action from the dock.
   await active.getByRole("button", { name: /Energize/ }).click();
   await expect(active.getByText(/Energizes/)).toBeVisible();
   await active.waitForTimeout(800);

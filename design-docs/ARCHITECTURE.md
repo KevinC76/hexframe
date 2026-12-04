@@ -35,6 +35,16 @@
 - Runtime content is read from `packages/content` (typed, version-controlled). The DB copy exists for queries, analytics and tooling, and is filled by `pnpm db:seed`.
 - Without `DATABASE_URL`, the server runs in memory-only mode.
 
+## Client presentation pipeline
+The server sends the new (redacted) state **and** the events that produced it. The client store (`apps/web/lib/store.ts`) turns events into timed visuals; the rules never depend on them.
+- `MOVED` → `moving[unitId]`: the unit walks the path hex by hex (`STEP_MS`), hopping on climbs.
+- `DICE_ROLLED` / `EXTRA_DICE` / `DISARM_REROLL` / `ROLL_OFF` → `lastDice`: the 3D D10 tray (`components/three/Dice.tsx`) animates to the server's values. `DAMAGE_RESOLVED` adds the real Accuracy and a per-target summary.
+- `ATTACK_DECLARED` + `DICE_ROLLED` → an `AttackAnim` that starts after the dice land (`DICE_MS`). The style comes from the weapon (`attackKind`: melee, ranged, beam, artillery, area). `AttackFx.tsx` draws it, and `UnitPiece` adds lunge, recoil and target shake.
+- `DAMAGE`, `UNIT_DEFEATED`, `GARRISON_DEFEATED` → effects scheduled for the impact time. `hpLag` keeps the old HP on the label until then.
+- Map look (backdrop, palette, blockers, particles) comes from `MAP_THEMES` in `packages/content/src/themes.ts`. It is presentation only.
+- `prefers-reduced-motion` skips walking animations and the card pulse.
+- `lib/devtools.ts` exposes `window.__hexframe` in development only, so Playwright can drive turns.
+
 ## Trust boundaries
 | Boundary | Control |
 |---|---|

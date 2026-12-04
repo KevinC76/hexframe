@@ -4,8 +4,10 @@ An **original** two-player hex-grid mech tactics game, built as a web proof of c
 Squads of procedurally built 3D mechs fight over three signal beacons on one of three battlefields: Proving Grounds, Drift Field (deep space) and Lumen Lake (glowing forest). A shared Timeline decides who acts next: every action costs time.
 
 - **Online play by room code**: no login, no accounts. The room creator picks the map.
-- **Authoritative rules engine** (pure TypeScript, seeded dice, 35 tests including full randomized games).
-- **3D battlefield** with React Three Fiber: elevation, water, debris, static fields, rock spires, beacons, garrisons and upgrades.
+- **Authoritative rules engine** (pure TypeScript, seeded dice, 58 tests including full randomized games on every map).
+- **3D battlefield** with React Three Fiber: themed maps with backdrops, animated water and static fields, trees and drifting boulders, beacons, garrisons and upgrades.
+- **Animated combat**: melee lunges and blade arcs, ranged tracers, beams, artillery and missile salvos; damage lands on impact.
+- **3D ten-sided dice** that tumble and settle on the server's result; tactics cards with an original holo card design.
 - **Relational persistence** (PostgreSQL + Prisma): an append-only match event log with snapshots.
 
 ## Quick start
@@ -46,7 +48,7 @@ pnpm typecheck   # all packages
 pnpm ip-guard    # original-IP check
 pnpm build       # production build
 pnpm --filter @hexframe/server smoke   # 2-client socket test (server must be running)
-pnpm --filter @hexframe/web e2e        # Playwright browser test (web + server running)
+pnpm --filter @hexframe/web e2e        # Playwright: map choice, click-to-move, cards, combat + dice (web + server running)
 ```
 
 ## How to play (short)

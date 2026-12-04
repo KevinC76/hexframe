@@ -6,7 +6,7 @@
  */
 import { CONTENT } from "@hexframe/content";
 import { attackOptions, distance, eq, legalMoves, pendingOptions, type Command, type GameState } from "@hexframe/engine";
-import { sendCommand, isMyTurn } from "./interaction";
+import { computeHighlights, isMyTurn, onHexClick, sendCommand } from "./interaction";
 import { useGame } from "./store";
 
 function botCommand(s: GameState, side: "RED" | "BLUE", prefer?: "MELEE" | "RANGED"): Command {
@@ -45,6 +45,16 @@ export function installDevtools() {
       return isMyTurn(state, you);
     },
     status: () => useGame.getState().state?.status,
+    /** Click the first highlighted Advance hex through the real click handler; returns false if none. */
+    clickFirstMove: () => {
+      const { state, you, mode } = useGame.getState();
+      const hl = computeHighlights(state, you, mode);
+      const first = [...hl.moves.keys()][0];
+      if (!first) return false;
+      const [q, r] = first.split(",").map(Number) as [number, number];
+      onHexClick({ q, r });
+      return true;
+    },
     lastAttackKind: () => useGame.getState().attacks.at(-1)?.kind ?? null,
     async step(prefer?: "MELEE" | "RANGED") {
       const { state, you } = useGame.getState();
