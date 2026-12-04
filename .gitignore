@@ -13,3 +13,4 @@ Docs/
 playwright-report/
 test-results/
 *.tsbuildinfo
+*.local.spec.ts

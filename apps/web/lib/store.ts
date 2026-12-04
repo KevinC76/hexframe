@@ -1,4 +1,5 @@
 "use client";
+import { CONTENT, findWeapon } from "@hexframe/content";
 import type { Command, GameEvent, GameState, Hex, Side } from "@hexframe/engine";
 import { create } from "zustand";
 
@@ -25,6 +26,36 @@ export interface MoveAnim {
   born: number;
 }
 export const STEP_MS = 170;
+
+/** How an attack looks, derived from the weapon profile. */
+export type AttackKind = "MELEE" | "RANGED" | "BEAM" | "ARTILLERY" | "AOE";
+export interface AttackAnim {
+  id: number;
+  kind: AttackKind;
+  attackerId: string;
+  from: Hex;
+  to: Hex[];
+  color: string;
+  shots: number;
+  born: number; // start time (may be in the future while the dice are still rolling)
+}
+/** Time from the start of an attack animation to the moment it hits. */
+export const IMPACT_MS: Record<AttackKind, number> = { MELEE: 380, RANGED: 480, BEAM: 300, ARTILLERY: 800, AOE: 760 };
+export const ATTACK_TOTAL_MS = 1500;
+/** Delay before the attack animation starts, leaving time for the dice to land. */
+export let DICE_MS = 0;
+export const setDiceDelay = (ms: number) => (DICE_MS = ms);
+
+export function attackKind(weaponId: string | undefined): AttackKind {
+  const w = weaponId ? findWeapon(weaponId) : undefined;
+  if (!w) return "RANGED";
+  if (w.aoe) return "AOE";
+  if (w.ignoresLos) return "ARTILLERY";
+  if (w.range <= 1) return "MELEE";
+  if (w.strength >= 6 && w.range >= 4) return "BEAM";
+  return "RANGED";
+}
+const FACTION_FX: Record<string, string> = { accord: "#7fe8ff", dominion: "#ff8f3d" };
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 export interface FxItem {
@@ -34,7 +65,7 @@ export interface FxItem {
   to?: Hex;
   text?: string;
   color?: string;
-  born: number;
+  born: number; // may be in the future: the effect waits until then
 }
 
 interface GameStore {
@@ -47,17 +78,22 @@ interface GameStore {
   hover: Hex | null;
   error: string | null;
   fx: FxItem[];
+  attacks: AttackAnim[];
+  /** HP to keep showing until the hit visually lands. */
+  hpLag: Record<string, { hp: number; until: number }>;
   moving: Record<string, MoveAnim>;
   setUpdate: (u: { lobby: LobbyView; you: Side; state: GameState | null; events: GameEvent[] }) => void;
   setMode: (m: Mode) => void;
   setHover: (h: Hex | null) => void;
   setError: (e: string | null) => void;
-  pushFx: (f: Omit<FxItem, "id" | "born">) => void;
+  pushFx: (f: Omit<FxItem, "id" | "born">, delay?: number) => void;
   pruneFx: () => void;
   pendingCommand: Command | null;
 }
 
 let fxId = 0;
+let lastImpactAt = 0;
+let declared: { attackerId: string; weaponId: string; targetIds: string[] } | null = null;
 
 export const useGame = create<GameStore>((set, get) => ({
   lobby: null,
@@ -69,6 +105,8 @@ export const useGame = create<GameStore>((set, get) => ({
   hover: null,
   error: null,
   fx: [],
+  attacks: [],
+  hpLag: {},
   moving: {},
   pendingCommand: null,
   setUpdate: ({ lobby, you, state, events }) => {
@@ -79,7 +117,11 @@ export const useGame = create<GameStore>((set, get) => ({
         lastDice = { values: e.dice as number[], label: e.t === "DICE_ROLLED" ? "Attack roll" : e.t === "EXTRA_DICE" ? "Extra dice" : "Disarm re-roll" };
       }
     }
-    // Visual effects derived from events.
+    // Visual effects derived from events, timed so that damage lands when the shot does.
+    const now = performance.now();
+    let impactAt = Math.max(now, lastImpactAt);
+    const attacks = get().attacks.filter((a) => now - a.born < ATTACK_TOTAL_MS);
+    const hpLag = Object.fromEntries(Object.entries(get().hpLag).filter(([, v]) => v.until > now));
     for (const e of events) {
       const at = (id: unknown) => {
         const s = state ?? prev;
@@ -87,24 +129,55 @@ export const useGame = create<GameStore>((set, get) => ({
         return s.units[id]?.hex ?? prev?.units[id]?.hex ?? s.garrisons[id]?.hex ?? prev?.garrisons[id]?.hex ?? undefined;
       };
       if (e.t === "ATTACK_DECLARED") {
-        for (const t of e.targetIds as string[]) {
+        declared = { attackerId: e.attackerId as string, weaponId: e.weaponId as string, targetIds: e.targetIds as string[] };
+        for (const t of declared.targetIds) {
           const from = at(e.attackerId);
           const to = at(t);
-          if (from && to) get().pushFx({ kind: "BEAM", from, to, color: "#ffd35a" });
+          if (from && to) get().pushFx({ kind: "BEAM", from, to, color: "#ffd35a" }); // aim line
         }
       }
+      if (e.t === "DICE_ROLLED" && declared) {
+        const from = at(declared.attackerId);
+        const to = declared.targetIds.map(at).filter((h): h is Hex => !!h);
+        const kind = attackKind(declared.weaponId);
+        const attacker = (state ?? prev)?.units[declared.attackerId];
+        const faction = attacker ? CONTENT.units[attacker.defId]?.factionId : undefined;
+        if (from && to.length) {
+          const born = now + DICE_MS;
+          attacks.push({
+            id: ++fxId,
+            kind,
+            attackerId: declared.attackerId,
+            from,
+            to,
+            color: FACTION_FX[faction ?? ""] ?? "#ffd35a",
+            shots: Math.max(1, Math.min(5, (e.dice as number[]).length)),
+            born,
+          });
+          impactAt = born + IMPACT_MS[kind];
+          lastImpactAt = impactAt;
+        }
+      }
+      const delay = Math.max(0, impactAt - now);
       if (e.t === "DAMAGE" && (e.amount as number) > 0) {
+        const id = e.unitId as string;
+        const shown = hpLag[id]?.hp ?? prev?.units[id]?.hp;
+        if (shown !== undefined && delay > 0) hpLag[id] = { hp: shown, until: now + delay + 60 };
         const to = at(e.unitId);
-        if (to) get().pushFx({ kind: "DAMAGE", to, text: `-${e.amount}`, color: "#ff6b6b" });
+        if (to) get().pushFx({ kind: "DAMAGE", to, text: `-${e.amount}`, color: "#ff6b6b" }, delay + 60);
+      }
+      if (e.t === "DAMAGE" && (e.amount as number) === 0 && ((e.prevented as number) ?? 0) > 0) {
+        const to = at(e.unitId);
+        if (to) get().pushFx({ kind: "DAMAGE", to, text: "BLOCKED", color: "#9fd7ff" }, delay + 60);
       }
       if (e.t === "MOVED" && e.to) {
         const cell = (state ?? prev)?.map.hexes.find((c) => c.q === (e.to as Hex).q && c.r === (e.to as Hex).r);
-        if (cell?.terrain === "WATER") get().pushFx({ kind: "SPLASH", to: e.to as Hex });
+        if (cell?.terrain === "WATER") get().pushFx({ kind: "SPLASH", to: e.to as Hex }, ((e.path as Hex[] | undefined)?.length ?? 1) * STEP_MS);
       }
-      if (e.t === "UNIT_DEFEATED" && e.hex) get().pushFx({ kind: "BOOM", to: e.hex as Hex });
+      if (e.t === "UNIT_DEFEATED" && e.hex) get().pushFx({ kind: "BOOM", to: e.hex as Hex }, delay + 150);
       if (e.t === "GARRISON_DEFEATED") {
         const to = prev?.garrisons[e.garrisonId as string]?.hex;
-        if (to) get().pushFx({ kind: "BOOM", to });
+        if (to) get().pushFx({ kind: "BOOM", to }, delay + 150);
       }
     }
     const moving = { ...get().moving };
@@ -122,6 +195,8 @@ export const useGame = create<GameStore>((set, get) => ({
       state,
       lastDice,
       moving,
+      attacks,
+      hpLag,
       log: [...get().log, ...events].slice(-200),
       mode: keepMode ? { kind: "FORCED_MOVE", path: [] } : events.length ? { kind: "NONE" } : get().mode,
     });
@@ -129,10 +204,11 @@ export const useGame = create<GameStore>((set, get) => ({
   setMode: (mode) => set({ mode }),
   setHover: (hover) => set({ hover }),
   setError: (error) => set({ error }),
-  pushFx: (f) => set({ fx: [...get().fx, { ...f, id: ++fxId, born: performance.now() }] }),
+  pushFx: (f, delay = 0) => set({ fx: [...get().fx, { ...f, id: ++fxId, born: performance.now() + delay }] }),
   pruneFx: () => {
     const now = performance.now();
     const fx = get().fx.filter((f) => now - f.born < 1600);
-    if (fx.length !== get().fx.length) set({ fx });
+    const attacks = get().attacks.filter((a) => now - a.born < ATTACK_TOTAL_MS);
+    if (fx.length !== get().fx.length || attacks.length !== get().attacks.length) set({ fx, attacks });
   },
 }));

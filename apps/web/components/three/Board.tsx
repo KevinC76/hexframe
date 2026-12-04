@@ -3,10 +3,11 @@ import { CONTENT, themeFor } from "@hexframe/content";
 import { key, toPixel, type GameState, type Hex } from "@hexframe/engine";
 import { Line, OrbitControls, Stars } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Suspense, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Vector3, type Group, type Mesh } from "three";
 import { onHexClick, useHighlights } from "@/lib/interaction";
-import { STEP_MS, useGame, type FxItem } from "@/lib/store";
+import { ATTACK_TOTAL_MS, IMPACT_MS, STEP_MS, useGame, type FxItem } from "@/lib/store";
+import { AttackLayer } from "./AttackFx";
 import { Mech } from "./Mech";
 import { TextSprite } from "./TextSprite";
 import { Backdrop, Particles, Tile, topY, Underlay, useTileMaterials } from "./terrain";
@@ -76,6 +77,17 @@ function UnitPiece({ s, id, targeted }: { s: GameState; id: string; targeted: bo
   // Rest facing: toward the opposing base. While walking: along the path.
   const restFacing = u.side === "RED" ? Math.PI : 0;
   const heading = useRef(restFacing);
+  const base = useRef(target.clone());
+  // Keep the old HP on the label until the hit lands, then re-render once.
+  const lag = useGame((x) => x.hpLag[id]);
+  const [, bump] = useState(0);
+  const shownHp = lag && performance.now() < lag.until ? lag.hp : u.hp;
+  useEffect(() => {
+    if (!lag) return;
+    const t = setTimeout(() => bump((n) => n + 1), Math.max(0, lag.until - performance.now()) + 10);
+    return () => clearTimeout(t);
+  }, [lag]);
+  const offset = useRef(new Vector3());
   useFrame((_, dt) => {
     if (!ref.current) return;
     const anim = useGame.getState().moving[id];
@@ -85,15 +97,46 @@ function UnitPiece({ s, id, targeted }: { s: GameState; id: string; targeted: bo
       const f = k - i;
       const a = worldPos(s, anim.path[i]!);
       const b = worldPos(s, anim.path[i + 1]!);
-      const p = a.clone().lerp(b, f);
-      p.y += Math.sin(f * Math.PI) * (0.18 + Math.abs(b.y - a.y) * 0.8); // little hop, bigger when climbing
-      ref.current.position.copy(p);
+      base.current.copy(a).lerp(b, f);
+      base.current.y += Math.sin(f * Math.PI) * (0.18 + Math.abs(b.y - a.y) * 0.8); // little hop, bigger when climbing
       heading.current = Math.atan2(b.x - a.x, b.z - a.z);
     } else {
-      ref.current.position.lerp(target, Math.min(1, dt * 8));
+      base.current.lerp(target, Math.min(1, dt * 8));
     }
+    // Attack choreography: attackers face their target, melee attackers lunge, targets shake on impact.
+    const now = performance.now();
+    let aiming = false;
+    offset.current.set(0, 0, 0);
+    for (const atk of useGame.getState().attacks) {
+      const t = now - atk.born;
+      const to = atk.to[0];
+      if (!to || t < -400 || t > ATTACK_TOTAL_MS) continue;
+      if (atk.attackerId === id) {
+        const tp = worldPos(s, to);
+        const dx = tp.x - base.current.x;
+        const dz = tp.z - base.current.z;
+        heading.current = Math.atan2(dx, dz);
+        aiming = true;
+        const len = Math.hypot(dx, dz) || 1;
+        if (atk.kind === "MELEE") {
+          const imp = IMPACT_MS.MELEE;
+          const f = t < 0 ? 0 : t < imp ? t / imp : t < imp + 200 ? 1 : Math.max(0, 1 - (t - imp - 200) / 300);
+          offset.current.set((dx / len) * 0.6 * f * f, Math.sin(Math.min(1, f) * Math.PI) * 0.25, (dz / len) * 0.6 * f * f);
+        } else if (t > 0 && t < IMPACT_MS[atk.kind]) {
+          const kick = Math.max(0, 1 - ((t % 90) / 90)) * 0.05; // recoil per shot
+          offset.current.set((-dx / len) * kick, 0, (-dz / len) * kick);
+        }
+      } else if (atk.to.some((h) => u.hex && h.q === u.hex.q && h.r === u.hex.r)) {
+        const since = t - IMPACT_MS[atk.kind];
+        if (since > 0 && since < 320) {
+          const amp = 0.09 * (1 - since / 320);
+          offset.current.set(Math.sin(since * 0.12) * amp, 0, Math.cos(since * 0.15) * amp);
+        }
+      }
+    }
+    ref.current.position.copy(base.current).add(offset.current);
     if (body.current) {
-      const goal = anim && k < anim.path.length + 6 ? heading.current : restFacing;
+      const goal = aiming || (anim && k < anim.path.length + 6) ? heading.current : restFacing;
       let d = goal - body.current.rotation.y;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       body.current.rotation.y += d * Math.min(1, dt * 10);
@@ -122,7 +165,7 @@ function UnitPiece({ s, id, targeted }: { s: GameState; id: string; targeted: bo
         lines={[
           { text: def.name, color: SIDE_COLOR[u.side] },
           {
-            text: `♥${u.hp}/${def.hp}${u.energy ? `  ⚡${u.energy}` : ""}${u.shields.length ? `  ⛨${u.shields.filter(Boolean).length}/${u.shields.length}` : ""}`,
+            text: `♥${shownHp}/${def.hp}${u.energy ? `  ⚡${u.energy}` : ""}${u.shields.length ? `  ⛨${u.shields.filter(Boolean).length}/${u.shields.length}` : ""}`,
             color: "#ffffff",
             size: 0.9,
           },
@@ -136,7 +179,7 @@ function Fx({ s, f }: { s: GameState; f: FxItem }) {
   const ref = useRef<Mesh>(null);
   useFrame(() => {
     if (!ref.current) return;
-    const age = (performance.now() - f.born) / 1000;
+    const age = Math.max(0, (performance.now() - f.born) / 1000);
     ref.current.scale.setScalar(0.2 + age * 2.4);
     const m = ref.current.material as { opacity: number };
     m.opacity = Math.max(0, 0.9 - age * 0.8);
@@ -144,7 +187,7 @@ function Fx({ s, f }: { s: GameState; f: FxItem }) {
   if (f.kind === "BEAM" && f.from && f.to) {
     const a = worldPos(s, f.from).add(new Vector3(0, 0.8, 0));
     const b = worldPos(s, f.to).add(new Vector3(0, 0.6, 0));
-    return <Line points={[a, b]} color={f.color ?? "#ffd35a"} lineWidth={3} transparent opacity={0.9} />;
+    return <Line points={[a, b]} color={f.color ?? "#ffd35a"} lineWidth={1.5} dashed dashSize={0.25} gapSize={0.15} transparent opacity={0.6} />;
   }
   if (f.kind === "BOOM" && f.to) {
     return (
@@ -165,19 +208,31 @@ function Fx({ s, f }: { s: GameState; f: FxItem }) {
   if (f.kind === "DAMAGE" && f.to) {
     const age = (performance.now() - f.born) / 1000;
     const p = worldPos(s, f.to);
-    return <DamageText key={f.id} at={[p.x, p.y + 2, p.z]} text={f.text ?? ""} born={f.born} age={age} />;
+    return <DamageText key={f.id} at={[p.x, p.y + 2, p.z]} text={f.text ?? ""} color={f.color ?? "#ff6b6b"} born={f.born} age={age} />;
   }
   return null;
 }
 
-function DamageText({ at, text, born }: { at: [number, number, number]; text: string; born: number; age: number }) {
+function DamageText({ at, text, color, born }: { at: [number, number, number]; text: string; color: string; born: number; age: number }) {
   const ref = useRef<Group>(null);
   useFrame(() => {
-    if (ref.current) ref.current.position.y = at[1] + ((performance.now() - born) / 1000) * 0.8;
+    if (ref.current) ref.current.position.y = at[1] + Math.max(0, (performance.now() - born) / 1000) * 0.8;
   });
   return (
     <group ref={ref} position={at}>
-      <TextSprite position={[0, 0, 0]} height={0.6} lines={[{ text, color: "#ff6b6b" }]} />
+      <TextSprite position={[0, 0, 0]} height={0.6} lines={[{ text, color }]} />
+    </group>
+  );
+}
+
+function GatedFx({ s, f }: { s: GameState; f: FxItem }) {
+  const gate = useRef<Group>(null);
+  useFrame(() => {
+    if (gate.current) gate.current.visible = performance.now() >= f.born;
+  });
+  return (
+    <group ref={gate} visible={false}>
+      <Fx s={s} f={f} />
     </group>
   );
 }
@@ -189,7 +244,7 @@ function FxLayer({ s }: { s: GameState }) {
   return (
     <>
       {fx.map((f) => (
-        <Fx key={f.id} s={s} f={f} />
+        <GatedFx key={f.id} s={s} f={f} />
       ))}
     </>
   );
@@ -294,6 +349,7 @@ function Scene() {
         ))}
 
       <FxLayer s={s} />
+      <AttackLayer s={s} pos={(h) => worldPos(s, h)} />
       <OrbitControls makeDefault maxPolarAngle={Math.PI / 2.3} minDistance={6} maxDistance={40} target={[0, 0, 0]} />
     </>
   );

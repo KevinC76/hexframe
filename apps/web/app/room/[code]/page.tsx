@@ -6,6 +6,7 @@ import { validateSquad, type GameEvent, type GameState, type Side } from "@hexfr
 import dynamic from "next/dynamic";
 import { use, useEffect, useMemo, useState } from "react";
 import { ActivePanel, BattleLog, DiceTray, ErrorToast, GameOver, Hand, PendingPrompt, TerrainChip, TimelineTrack, TopBar, TurnBanner } from "@/components/hud/Hud";
+import { installDevtools } from "@/lib/devtools";
 import { emitAck, getSocket, loadToken } from "@/lib/socket";
 import { useGame, type LobbyView } from "@/lib/store";
 
@@ -196,6 +197,7 @@ function Lobby({ lobby }: { lobby: LobbyView }) {
 
 function Match({ state }: { state: GameState }) {
   useKeyboardControls();
+  useEffect(() => installDevtools(), []);
   return (
     <main className="relative h-screen w-screen overflow-hidden">
       <div className="absolute inset-0">
