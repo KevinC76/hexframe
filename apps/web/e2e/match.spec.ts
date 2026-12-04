@@ -39,7 +39,7 @@ test("two players create, join, draft and start a 3D match", async ({ browser })
   await b.getByRole("button", { name: "Lock in squad" }).click();
 
   for (const p of [a, b]) {
-    await expect(p.locator("canvas")).toBeVisible({ timeout: 20_000 });
+    await expect(p.locator("canvas").first()).toBeVisible({ timeout: 20_000 });
     await expect(p.getByText(/Timeline — Phase 1/)).toBeVisible();
   }
   await a.waitForTimeout(2500); // let the scene render
@@ -55,7 +55,7 @@ test("two players create, join, draft and start a 3D match", async ({ browser })
 
   // Refresh: the seat is restored from localStorage.
   await b.reload();
-  await expect(b.locator("canvas")).toBeVisible({ timeout: 20_000 });
+  await expect(b.locator("canvas").first()).toBeVisible({ timeout: 20_000 });
 
   expect(errA, errA.join("\n")).toEqual([]);
   expect(errB, errB.join("\n")).toEqual([]);

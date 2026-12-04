@@ -1,3 +1,4 @@
+import { TacticsCard } from "@/components/cards/TacticsCard";
 import { CONTENT } from "@hexframe/content";
 
 export const metadata = { title: "Codex — HEXFRAME" };
@@ -35,16 +36,9 @@ export default function Codex() {
         ))}
       </section>
       <h2 className="text-2xl font-black">Tactics cards</h2>
-      <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <section className="flex flex-wrap gap-4">
         {Object.values(CONTENT.tactics).map((c) => (
-          <article key={c.id} className="panel p-3 text-xs">
-            <div className="font-black">{c.name}</div>
-            <div className="opacity-60">
-              {c.type}
-              {c.tlCost ? ` · TL ${c.tlCost}` : ""} · {c.signatureTitle ? `Signature: ${c.signatureTitle}` : c.requiredTrait ? `Requires ${c.requiredTrait}` : "Any squad"}
-            </div>
-            <p className="mt-1">{c.text}</p>
-          </article>
+          <TacticsCard key={c.id} card={c} size="md" />
         ))}
       </section>
     </main>

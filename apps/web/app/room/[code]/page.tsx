@@ -1,5 +1,6 @@
 "use client";
 import { MapPicker } from "@/components/MapPicker";
+import { TacticsCard } from "@/components/cards/TacticsCard";
 import { ActionDock, CursorHint, useKeyboardControls, WeaponPicker } from "@/components/hud/Controls";
 import { CONTENT, PRESET_SQUADS } from "@hexframe/content";
 import { validateSquad, type GameEvent, type GameState, type Side } from "@hexframe/engine";
@@ -174,12 +175,9 @@ function Lobby({ lobby }: { lobby: LobbyView }) {
           </section>
           <section className="panel space-y-2 p-4">
             <h2 className="font-bold">Tactics deck ({deck.length}/9)</h2>
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+            <div className="flex flex-wrap gap-3">
               {eligible.map((c) => (
-                <button key={c.id} className={`panel p-2 text-left text-xs ${deck.includes(c.id) ? "ring-2 ring-yellow-300" : ""}`} onClick={() => toggleCard(c.id)}>
-                  <b>{c.name}</b> <span className="opacity-60">{c.type}</span>
-                  <div className="opacity-75">{c.text}</div>
-                </button>
+                <TacticsCard key={c.id} card={c} size="sm" selected={deck.includes(c.id)} onClick={() => toggleCard(c.id)} />
               ))}
             </div>
           </section>

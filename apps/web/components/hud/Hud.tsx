@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DieTone } from "@/components/three/Dice";
 import { describeEvent, pieceName } from "@/lib/describe";
 import { isMyTurn, sendCommand, useHighlights } from "@/lib/interaction";
+import { TacticsCard } from "@/components/cards/TacticsCard";
 import { useGame, type DiceRoll } from "@/lib/store";
 
 const SIDE_TXT: Record<Side, string> = { RED: "text-[var(--red)]", BLUE: "text-[var(--blue)]" };
@@ -158,59 +159,77 @@ export function ActivePanel() {
   );
 }
 
-function Card({ card, onPlay, disabled }: { card: TacticsCardDef; onPlay?: () => void; disabled?: boolean }) {
-  const color = card.type === "ATTACK" ? "from-red-700/80" : card.type === "COMMAND" ? "from-blue-700/80" : "from-amber-600/80";
-  return (
-    <div className={`card3d panel w-40 bg-gradient-to-b ${color} to-black/60 p-2 text-xs`} style={{ perspective: 600 }}>
-      <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">
-        {card.type}
-        {card.tlCost ? ` · TL ${card.tlCost}` : ""}
-      </div>
-      <div className="font-black">{card.name}</div>
-      <div className="mt-1 min-h-12 opacity-85">{card.text}</div>
-      <div className="mt-1 text-[10px] opacity-60">{card.signatureTitle ?? card.requiredTrait ?? "Any squad"}</div>
-      {onPlay && (
-        <button className="btn mt-1 w-full" disabled={disabled} onClick={onPlay}>
-          Play
-        </button>
-      )}
-    </div>
-  );
+/** Why a card can't be played right now (null = playable), plus how to play it. */
+function cardPlay(s: GameState, you: Side, cid: string, attackOpts: ReturnType<typeof useHighlights>["options"]) {
+  const card = CONTENT.tactics[cid]!;
+  const act = s.activation;
+  if (card.type === "RESPONSE") return { reason: "Response: offered automatically when its trigger happens", play: null };
+  if (!act || act.side !== you || s.pending) return { reason: "Play during your own activation", play: null };
+  if (act.tacticsPlayedBy.includes(you)) return { reason: "Only one Tactics card per activation", play: null };
+  const def = CONTENT.units[s.units[act.unitId]!.defId]!;
+  if (card.signatureTitle && card.signatureTitle !== def.title) return { reason: `Only ${card.signatureTitle} can use this`, play: null };
+  if (card.targetTrait && !def.traits.includes(card.targetTrait)) return { reason: `Active unit needs the ${card.targetTrait} trait`, play: null };
+  if (card.type === "ATTACK") {
+    const idx = attackOpts.findIndex((o) => o.source.cardId === cid);
+    if (idx < 0) return { reason: act.primaryUsed ? "Primary action already used" : "No target in range", play: null };
+    const o = attackOpts[idx]!;
+    return { reason: null, play: { kind: "ATTACK" as const, idx, rotation: o.aoe?.[0]?.rotation ?? 0 } };
+  }
+  const move = hasMoveOp(card.ops);
+  return { reason: null, play: move ? { kind: "MOVE" as const, n: move.n } : { kind: "NOW" as const } };
 }
 
 export function Hand() {
   const s = useGame((x) => x.state)!;
   const you = useGame((x) => x.you)!;
   const setMode = useGame((x) => x.setMode);
+  const hl = useHighlights();
+  const [open, setOpen] = useState<string | null>(null);
   const hand = s.players[you].hand.filter((c) => c !== "hidden");
-  const act = s.activation;
-  const canCommand = !!act && act.side === you && !s.pending && !act.tacticsPlayedBy.includes(you);
-  const activeDef = act ? CONTENT.units[s.units[act.unitId]!.defId] : undefined;
+  const n = hand.length;
+  const play = (cid: string) => {
+    const p = cardPlay(s, you, cid, hl.options).play;
+    setOpen(null);
+    if (!p) return;
+    if (p.kind === "ATTACK") setMode({ kind: "ATTACK", optionIndex: p.idx, rotation: p.rotation });
+    else if (p.kind === "MOVE") setMode({ kind: "MOVE_ABILITY", cardId: cid, distance: p.n });
+    else void sendCommand({ type: "PLAY_TACTICS", cardId: cid });
+  };
+  const openCard = open ? CONTENT.tactics[open] : undefined;
+  const openState = open ? cardPlay(s, you, open, hl.options) : null;
   return (
-    <div className="flex items-end gap-2">
-      {hand.map((cid) => {
-        const card = CONTENT.tactics[cid]!;
-        const sigOk = !card.signatureTitle || card.signatureTitle === activeDef?.title;
-        const traitOk = !card.targetTrait || !!activeDef?.traits.includes(card.targetTrait);
-        const move = hasMoveOp(card.ops);
-        return (
-          <Card
-            key={cid}
-            card={card}
-            {...(card.type === "COMMAND"
-              ? {
-                  disabled: !canCommand || !sigOk || !traitOk,
-                  onPlay: () => (move ? setMode({ kind: "MOVE_ABILITY", cardId: cid, distance: move.n }) : sendCommand({ type: "PLAY_TACTICS", cardId: cid })),
-                }
-              : {})}
-          />
-        );
-      })}
-      <div className="panel px-2 py-1 text-[11px] opacity-70">
+    <div className="flex items-end gap-3">
+      <div className="hf-fan" style={{ width: 70 + n * 78 }} data-testid="hand">
+        {hand.map((cid, i) => {
+          const { reason } = cardPlay(s, you, cid, hl.options);
+          const off = i - (n - 1) / 2;
+          return (
+            <div key={cid} className="hf-fan-slot" style={{ left: i * 78, transform: `rotate(${off * 5}deg) translateY(${Math.abs(off) * 6}px) scale(0.8)` }}>
+              <TacticsCard card={CONTENT.tactics[cid]!} size="md" playable={!reason} disabledReason={reason} onClick={() => setOpen(cid)} />
+            </div>
+          );
+        })}
+      </div>
+      <div className="panel mb-1 px-2 py-1 text-[11px] opacity-80">
         Deck {s.players[you].deck.length}
         <br />
         Opp. hand {s.players[you === "RED" ? "BLUE" : "RED"].hand.length}
       </div>
+      {openCard && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setOpen(null)}>
+          <div className="flex flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
+            <TacticsCard card={openCard} size="lg" playable={!openState?.reason} disabledReason={openState?.reason} />
+            <div className="flex gap-2">
+              <button className="btn btn-primary px-6" disabled={!!openState?.reason} onClick={() => play(open!)}>
+                {openCard.type === "ATTACK" ? "Choose target" : hasMoveOp(openCard.ops) ? "Choose hex" : "Play card"}
+              </button>
+              <button className="btn" onClick={() => setOpen(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
