@@ -1,6 +1,6 @@
 "use client";
 import { CONTENT, TERRAIN_HELP } from "@hexframe/content";
-import { adjacent, eq as eqHex, pendingOptions, type GameState, type Side, type TacticsCardDef, type UnitState } from "@hexframe/engine";
+import { adjacent, DEFAULT_OPTIONS, eq as eqHex, MODE_INFO, pendingOptions, type GameState, type Side, type TacticsCardDef, type UnitState } from "@hexframe/engine";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import type { DieTone } from "@/components/three/Dice";
@@ -26,6 +26,9 @@ export function TopBar() {
       </span>
       <span>
         Phase <b>{phase}</b>/{s.phases} · Round <b>{round}</b>
+      </span>
+      <span className="rounded bg-amber-300/10 px-2 py-0.5 text-xs text-amber-200" title={MODE_INFO[(s.match ?? DEFAULT_OPTIONS).mode].summary} data-testid="mode-badge">
+        {(s.match ?? DEFAULT_OPTIONS).squadSize}v{(s.match ?? DEFAULT_OPTIONS).squadSize} · {MODE_INFO[(s.match ?? DEFAULT_OPTIONS).mode].label}
       </span>
       <span className={SIDE_TXT.RED}>
         RED {lobby?.seats.RED?.name} <b className="text-lg">{s.players.RED.vp}</b> VP

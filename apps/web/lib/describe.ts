@@ -49,6 +49,12 @@ export function describeEvent(s: GameState | null, e: GameEvent): string | null 
       return `${n(e.unitId)} collects ${String(e.kind).toLowerCase()}.`;
     case "OBJECTIVE_CAPTURED":
       return `${e.side} captures ${e.objectiveId}.`;
+    case "OBJECTIVE_PICKED_UP":
+      return `${n(e.unitId)} picks up ${e.objectiveId}.`;
+    case "OBJECTIVE_DROPPED":
+      return `${n(e.unitId)} drops ${e.objectiveId}.`;
+    case "OBJECTIVE_DELIVERED":
+      return `📦 ${n(e.unitId)} delivers ${e.objectiveId} to base!`;
     case "OBJECTIVE_NEUTRALISED":
       return `${e.objectiveId} returns to neutral.`;
     case "TACTICS_PLAYED":

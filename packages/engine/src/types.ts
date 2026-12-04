@@ -1,3 +1,4 @@
+import type { MatchOptions } from "./setup";
 // ─────────────────────────────────────────────────────────────
 // HEXFRAME engine types. Pure data: everything is JSON-serialisable.
 // ─────────────────────────────────────────────────────────────
@@ -165,12 +166,15 @@ export interface TacticsCardDef {
   weapon?: WeaponDef; // ATTACK cards
 }
 
-export type GoalDef = { kind: "OBJECTIVE_CONTROL"; vpPerObjective: number; phases: number[] };
+export type GoalDef =
+  | { kind: "OBJECTIVE_CONTROL"; vpPerObjective: number; phases: number[] }
+  /** Salvage: a carried objective delivered next to the carrier's own Base scores once. */
+  | { kind: "DELIVER"; vpPerDelivery: number };
 
 export type PlacementDef =
   | { kind: "BASE"; side: Side; q: number; r: number }
   | { kind: "GARRISON"; side: Side; q: number; r: number }
-  | { kind: "OBJECTIVE"; id: string; q: number; r: number; pickup?: boolean }
+  | { kind: "OBJECTIVE"; id: string; q: number; r: number; pickup?: boolean; vp?: number }
   | { kind: "UPGRADE"; upgrade: UpgradeKind; q: number; r: number }
   | { kind: "ENERGY"; q: number; r: number };
 
@@ -223,6 +227,8 @@ export interface ObjectiveState {
   hex: Hex | null; // null ⇒ being carried
   controller: Side | null;
   pickup: boolean;
+  /** VP when scored, overriding the goal's default (Prime beacon). */
+  vp?: number;
 }
 
 export interface PickupState {
@@ -327,6 +333,8 @@ export interface GameEvent {
 export interface GameState {
   version: 1;
   scenarioId: string;
+  /** Lobby options this match was created with (absent in older saves ⇒ defaults). */
+  match?: MatchOptions;
   map: MapDef;
   phases: number;
   goals: GoalDef[];

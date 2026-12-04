@@ -380,6 +380,18 @@ export const PRESET_SQUADS = {
   },
 };
 
+/** Extra units that grow a preset to 4 and 5 (mass-produced units may repeat). */
+const PRESET_EXTRA: Record<keyof typeof PRESET_SQUADS, string[]> = {
+  accord: ["ma-seraph", "ma-strider"],
+  dominion: ["ad-wraith", "ad-husk"],
+};
+
+/** A legal preset squad of the given size (3, 4 or 5). */
+export function presetSquad(faction: keyof typeof PRESET_SQUADS, size: number) {
+  const p = PRESET_SQUADS[faction];
+  return { unitIds: [...p.unitIds, ...PRESET_EXTRA[faction]].slice(0, size), deck: [...p.deck] };
+}
+
 /** Finds a weapon by id across unit weapons, Attack abilities and Attack Tactics cards. */
 export function findWeapon(id: string): WeaponDef | undefined {
   for (const u of UNITS) {

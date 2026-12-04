@@ -8,3 +8,4 @@ export * from "./engine";
 export * from "./queries";
 export * from "./protocol";
 export { nextRandom } from "./rng";
+export * from "./setup";

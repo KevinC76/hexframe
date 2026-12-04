@@ -4,13 +4,13 @@
  * random-but-legal bot, checking redaction, validation and resume along the way.
  *   pnpm --filter @hexframe/server smoke
  */
-import { CONTENT, PRESET_SQUADS } from "@hexframe/content";
+import { CONTENT, PRESET_SQUADS, presetSquad } from "@hexframe/content";
 import { attackOptions, eq, legalMoves, pendingOptions, type Command, type GameState, type Side } from "@hexframe/engine";
 import { io, type Socket } from "socket.io-client";
 
 const URL = process.env.SMOKE_URL ?? "http://localhost:4000";
 type Ack = { ok: boolean; error?: string; [k: string]: unknown };
-type Update = { you: Side; state: GameState | null; lobby: { scenarioId: string } };
+type Update = { you: Side; state: GameState | null; lobby: { scenarioId: string; options?: { squadSize: number } } };
 
 function client() {
   const s = io(URL, { transports: ["websocket"], forceNew: true });
@@ -77,17 +77,29 @@ async function main() {
   await sleep(200);
   assert(B.latest()?.lobby.scenarioId === MAP, "the joining player sees the new map");
 
+  const SIZE = Number(process.env.SMOKE_SIZE ?? 4) as 3 | 4 | 5;
+  const OPTIONS = { squadSize: SIZE, mode: process.env.SMOKE_MODE ?? "SALVAGE", layout: "RANDOM" };
+  assert(!(await B.call("room:setOptions", OPTIONS)).ok, "only the room creator may change match settings");
+  assert(!(await A.call("room:setOptions", { ...OPTIONS, squadSize: 7 })).ok, "rejects an invalid squad size");
+  assert((await A.call("room:setOptions", OPTIONS)).ok, `creator set ${SIZE}v${SIZE} ${OPTIONS.mode} RANDOM`);
+  await sleep(200);
+  assert(B.latest()?.lobby.options?.squadSize === SIZE, "the joining player sees the match settings");
+  assert(!(await A.call("squad:submit", presetSquad("accord", SIZE === 3 ? 4 : 3))).ok, "rejects a squad of the wrong size");
+
   const illegal = await A.call("squad:submit", { unitIds: ["ma-lancer", "ma-lancer", "ma-bastion"], deck: PRESET_SQUADS.accord.deck });
   assert(!illegal.ok, "rejects an illegal squad");
-  assert((await A.call("squad:submit", PRESET_SQUADS.accord)).ok, "RED squad accepted");
+  assert((await A.call("squad:submit", presetSquad("accord", SIZE))).ok, "RED squad accepted");
   assert(!(await A.call("room:setScenario", { scenarioId: "three-beacons" })).ok, "map is locked once a squad is ready");
-  assert((await B.call("squad:submit", PRESET_SQUADS.dominion)).ok, "BLUE squad accepted");
+  assert(!(await A.call("room:setOptions", OPTIONS)).ok, "settings are locked once a squad is ready");
+  assert((await B.call("squad:submit", presetSquad("dominion", SIZE))).ok, "BLUE squad accepted");
   await sleep(300);
 
   const ua = A.latest()!;
   const ub = B.latest()!;
   assert(ua.state && ub.state, "both players received the game state");
   assert(ua.state!.scenarioId === MAP, `match started on ${MAP}`);
+  assert(Object.keys(ua.state!.units).length === SIZE * 2, `${SIZE * 2} units on the field`);
+  assert(ua.state!.match?.mode === OPTIONS.mode, `match mode is ${OPTIONS.mode}`);
   assert(ua.state!.players.BLUE.hand.every((c) => c === "hidden"), "RED cannot see BLUE's hand");
   assert(ub.state!.players.RED.hand.every((c) => c === "hidden"), "BLUE cannot see RED's hand");
   assert(ua.state!.rng === 0 && ua.state!.players.RED.deck.every((c) => c === "hidden"), "RNG seed and deck order are hidden");

@@ -200,6 +200,8 @@ model Room {
   status     RoomStatus       @default(LOBBY)
   scenarioId String
   scenario   Scenario         @relation(fields: [scenarioId], references: [id])
+  /// Lobby match options: { squadSize, mode, layout } (see packages/engine/src/setup.ts).
+  options    Json?
   createdAt  DateTime         @default(now())
   expiresAt  DateTime
   seats      RoomSeat[]

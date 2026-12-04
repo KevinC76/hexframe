@@ -22,8 +22,57 @@ export function worldPos(s: GameState, h: Hex): Vector3 {
   return new Vector3(p.x, topY(cell), p.y);
 }
 
-function Beacon({ pos, color, token, tokens }: { pos: Vector3; color: string; token: string; tokens: ReturnType<typeof useLocalTokens> }) {
+/** Salvage data core: a glowing hex cell that spins. Small when carried above a unit. */
+function DataCore({ position = [0, 0, 0], scale = 1 }: { position?: [number, number, number]; scale?: number }) {
+  const ref = useRef<Group>(null);
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const t = clock.getElapsedTime();
+    ref.current.rotation.y = t * 1.6;
+    ref.current.position.y = position[1] + Math.sin(t * 2.4) * 0.06 * scale;
+  });
+  return (
+    <group ref={ref} position={position} scale={scale}>
+      <mesh>
+        <cylinderGeometry args={[0.2, 0.2, 0.34, 6]} />
+        <meshStandardMaterial color="#9ffcff" emissive="#22d3ee" emissiveIntensity={1.8} transparent opacity={0.85} flatShading />
+      </mesh>
+      <mesh>
+        <torusGeometry args={[0.3, 0.025, 6, 6]} />
+        <meshBasicMaterial color="#e0fbff" />
+      </mesh>
+    </group>
+  );
+}
+
+function SalvageCore({ pos }: { pos: Vector3 }) {
+  return (
+    <group position={pos}>
+      <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 6]}>
+        <ringGeometry args={[0.42, 0.55, 6]} />
+        <meshBasicMaterial color="#22d3ee" transparent opacity={0.7} />
+      </mesh>
+      <DataCore position={[0, 0.45, 0]} scale={1.3} />
+      <pointLight position={[0, 0.8, 0]} color="#22d3ee" intensity={2} distance={3} />
+    </group>
+  );
+}
+
+function Beacon({
+  pos,
+  color,
+  token,
+  tokens,
+  vp,
+}: {
+  pos: Vector3;
+  color: string;
+  token: string;
+  tokens: ReturnType<typeof useLocalTokens>;
+  vp?: number;
+}) {
   const ref = useRef<Mesh>(null);
+  const prime = (vp ?? 0) >= 5;
   const hasToken = !!tokens?.tokens.includes(token);
   useFrame(({ clock }) => {
     if (ref.current) ref.current.rotation.y = clock.getElapsedTime() * 0.8;
@@ -42,7 +91,16 @@ function Beacon({ pos, color, token, tokens }: { pos: Vector3; color: string; to
         <octahedronGeometry args={[hasToken ? 0.14 : 0.2, 0]} />
         <meshStandardMaterial color={color} emissive={color} emissiveIntensity={2.2} />
       </mesh>
-      <pointLight position={[0, 1, 0]} color={color} intensity={2} distance={3} />
+      {prime && (
+        <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.62, 0.74, 6]} />
+          <meshBasicMaterial color="#ffd35a" />
+        </mesh>
+      )}
+      {vp !== undefined && (
+        <TextSprite position={[0, 1.45, 0]} height={0.5} lines={[{ text: prime ? `PRIME · ${vp} VP` : `${vp} VP`, color: prime ? "#ffd35a" : "#cbd5e1" }]} />
+      )}
+      <pointLight position={[0, 1, 0]} color={color} intensity={prime ? 3.5 : 2} distance={prime ? 4 : 3} />
     </group>
   );
 }
@@ -178,6 +236,7 @@ function UnitPiece({ s, id, targeted }: { s: GameState; id: string; targeted: bo
           <Mech modelKey={def.modelKey} color={BODY[u.side]} accent={SIDE_COLOR[u.side]} active={active} facing={0} />
         </group>
       </group>
+      {u.carrying && <DataCore position={[0, 2.15, 0]} scale={0.8} />}
       <TextSprite
         position={[0, 2.5, 0]}
         height={0.3}
@@ -342,8 +401,11 @@ function Scene() {
       })}
 
       {Object.values(s.objectives).map((o) =>
-        o.hex ? (
+        o.hex && o.pickup ? (
+          <SalvageCore key={o.id} pos={worldPos(s, o.hex)} />
+        ) : o.hex ? (
           <Beacon
+            vp={o.vp}
             key={o.id}
             pos={worldPos(s, o.hex)}
             color={o.controller ? SIDE_COLOR[o.controller] : "#e8edf5"}

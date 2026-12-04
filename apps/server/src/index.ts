@@ -10,6 +10,8 @@ import {
   applyCommand,
   ClientMessage,
   createGame,
+  DEFAULT_OPTIONS,
+  type MatchOptions,
   other,
   redactFor,
   validateSquad,
@@ -35,6 +37,7 @@ interface Seat {
 interface Room {
   code: string;
   scenarioId: string;
+  options: MatchOptions;
   seats: Partial<Record<Side, Seat>>;
   squads: Partial<Record<Side, SquadInput>>;
   state: GameState | null;
@@ -72,6 +75,7 @@ function lobbyView(room: Room) {
   return {
     code: room.code,
     scenarioId: room.scenarioId,
+    options: room.options,
     seats: {
       RED: room.seats.RED ? { name: room.seats.RED.name, connected: !!room.seats.RED.socketId } : null,
       BLUE: room.seats.BLUE ? { name: room.seats.BLUE.name, connected: !!room.seats.BLUE.socketId } : null,
@@ -145,6 +149,7 @@ io.on("connection", (socket) => {
     const room: Room = {
       code: newCode(),
       scenarioId: data.scenarioId,
+      options: { ...DEFAULT_OPTIONS },
       seats: { RED: { name: data.displayName, tokenHash: hashToken(token), socketId: socket.id } },
       squads: {},
       state: null,
@@ -204,6 +209,20 @@ io.on("connection", (socket) => {
     broadcast(room);
   });
 
+  // Squad size, objective mode and layout: creator only, locked once a squad is ready.
+  socket.on("room:setOptions", async (payload, rawAck) => {
+    const ack = safeAck(rawAck);
+    const data = guard(ClientMessage.setOptions, payload, ack);
+    if (!data) return;
+    const room = roomCode ? rooms.get(roomCode) : undefined;
+    if (!room || seatOf(room, socket) !== "RED") return ack({ ok: false, error: "Only the room creator can change match settings." });
+    if (room.state || room.squads.RED || room.squads.BLUE) return ack({ ok: false, error: "Settings are locked once a squad is ready." });
+    room.options = data;
+    await persist.optionsChanged(room.code, room.options);
+    ack({ ok: true });
+    broadcast(room);
+  });
+
   socket.on("squad:submit", async (payload, rawAck) => {
     const ack = safeAck(rawAck);
     const data = guard(ClientMessage.submitSquad, payload, ack);
@@ -212,14 +231,14 @@ io.on("connection", (socket) => {
     const side = room ? seatOf(room, socket) : null;
     if (!room || !side) return ack({ ok: false, error: "Join a room first." });
     if (room.state) return ack({ ok: false, error: "The match already started." });
-    const errors = validateSquad(CONTENT, CONTENT.scenarios[room.scenarioId]!, data);
+    const errors = validateSquad(CONTENT, { ...CONTENT.scenarios[room.scenarioId]!, squadSize: room.options.squadSize }, data);
     if (errors.length) return ack({ ok: false, error: errors.join(" ") });
     room.squads[side] = data;
     await persist.squadSubmitted(room.code, side, data);
     ack({ ok: true });
     if (room.squads.RED && room.squads.BLUE) {
       const seed = randomInt(1, 2 ** 31 - 1);
-      const { state, events } = createGame(CONTENT, room.scenarioId, { RED: room.squads.RED, BLUE: room.squads.BLUE }, seed);
+      const { state, events } = createGame(CONTENT, room.scenarioId, { RED: room.squads.RED, BLUE: room.squads.BLUE }, seed, room.options);
       room.state = state;
       room.matchId = await persist.matchStarted(room.code, seed, state, events);
       broadcast(room, events);

@@ -1,11 +1,12 @@
 "use client";
 import { CONTENT, findWeapon } from "@hexframe/content";
-import type { Command, GameEvent, GameState, Hex, Side } from "@hexframe/engine";
+import type { Command, GameEvent, GameState, Hex, MatchOptions, Side } from "@hexframe/engine";
 import { create } from "zustand";
 
 export interface LobbyView {
   code: string;
   scenarioId: string;
+  options: MatchOptions;
   seats: Record<Side, { name: string; connected: boolean } | null>;
   squadsReady: Record<Side, boolean>;
   started: boolean;

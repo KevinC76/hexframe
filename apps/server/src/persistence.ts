@@ -3,7 +3,7 @@
  * and rooms live in memory only. Failures are logged and never crash a match.
  */
 import { getDb } from "@hexframe/db";
-import type { GameEvent, GameState, Side, SquadInput } from "@hexframe/engine";
+import { DEFAULT_OPTIONS, type GameEvent, type GameState, type MatchOptions, type Side, type SquadInput } from "@hexframe/engine";
 import type { Room } from "./index";
 
 const db = getDb();
@@ -33,6 +33,9 @@ export const persist = {
 
   scenarioChanged: (code: string, scenarioId: string) =>
     safe("scenarioChanged", () => db!.room.update({ where: { code }, data: { scenarioId } })),
+
+  optionsChanged: (code: string, options: MatchOptions) =>
+    safe("optionsChanged", () => db!.room.update({ where: { code }, data: { options: json(options) } })),
 
   seatJoined: (code: string, side: Side, name: string, tokenHash: string) =>
     safe("seatJoined", async () => {
@@ -90,6 +93,7 @@ export const persist = {
       const room: Room = {
         code: r.code,
         scenarioId: r.scenarioId,
+        options: { ...DEFAULT_OPTIONS, ...((r.options as Partial<MatchOptions> | null) ?? {}) },
         seats: Object.fromEntries(r.seats.map((s) => [s.side, { name: s.displayName, tokenHash: s.playerTokenHash, socketId: null }])),
         squads: Object.fromEntries(r.squads.map((s) => [s.side, { unitIds: s.unitIds as string[], deck: s.deckCardIds as string[] }])),
         state: (match?.snapshots[0]?.state as unknown as GameState) ?? null,

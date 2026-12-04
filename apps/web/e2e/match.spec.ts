@@ -34,6 +34,14 @@ test("two players create, join, draft and start a 3D match", async ({ browser })
   // The joining player sees the creator's map choice.
   await expect(b.getByText(/Battlefield: Lumen Lake|Battlefield: /)).toBeVisible();
   await expect(b.getByRole("radio", { checked: true })).toHaveAccessibleName(process.env.E2E_MAP ?? "Lumen Lake");
+  // Match settings: the creator picks size, mode and layout; the joiner sees them read-only.
+  const SIZE = process.env.E2E_SIZE ?? "5";
+  const MODE = process.env.E2E_MODE ?? "Salvage Run";
+  await a.getByRole("button", { name: `${SIZE}v${SIZE}` }).click();
+  await a.getByRole("button", { name: new RegExp(MODE) }).click();
+  await a.getByRole("button", { name: /Random/ }).click();
+  await expect(b.getByText(new RegExp(`Match: ${SIZE}v${SIZE} · ${MODE}`))).toBeVisible();
+  await expect(b.getByRole("button", { name: `${SIZE}v${SIZE}` })).toBeDisabled();
   await a.screenshot({ path: `${SHOTS}/1-lobby.png` });
 
   await a.getByRole("button", { name: "Meridian Accord", exact: true }).click();
@@ -41,8 +49,10 @@ test("two players create, join, draft and start a 3D match", async ({ browser })
   await b.getByRole("button", { name: "Ashen Dominion", exact: true }).click();
   await b.getByRole("button", { name: "Lock in squad" }).click();
 
+  await expect(a.getByText(`Squad (${SIZE}/${SIZE})`)).toHaveCount(0); // a locked squad hides the builder
   for (const p of [a, b]) {
     await expect(p.locator("canvas").first()).toBeVisible({ timeout: 20_000 });
+    await expect(p.getByTestId("mode-badge")).toContainText(`${SIZE}v${SIZE} · ${MODE}`);
     await expect(p.getByText(/Timeline — Phase 1/)).toBeVisible();
   }
   await a.waitForTimeout(2500); // let the scene render

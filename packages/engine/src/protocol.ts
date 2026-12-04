@@ -39,11 +39,18 @@ export const SquadSchema = z.object({
   deck: z.array(id).min(1).max(15),
 });
 
+export const MatchOptionsSchema = z.object({
+  squadSize: z.union([z.literal(3), z.literal(4), z.literal(5)]),
+  mode: z.enum(["CONTROL", "PRIORITY", "SALVAGE"]),
+  layout: z.enum(["FIXED", "RANDOM"]),
+});
+
 export const ClientMessage = {
   createRoom: z.object({ displayName: DisplayNameSchema, scenarioId: id }),
   joinRoom: z.object({ code: RoomCodeSchema, displayName: DisplayNameSchema }),
   resume: z.object({ code: RoomCodeSchema, playerToken: PlayerTokenSchema }),
   setScenario: z.object({ scenarioId: id }),
+  setOptions: MatchOptionsSchema,
   submitSquad: SquadSchema,
   command: CommandSchema,
 };

@@ -124,10 +124,23 @@ Responses always go attacker first, then defender.
 
 11. MAPS (SCENARIOS)
 -------------------
-All maps: radius-6 hex board, 3-unit squads, 2 Phases, 3 VP per controlled beacon at the end of each Phase. Every layout is point-symmetric, so both sides get mirrored terrain, Garrisons and pickups. The room creator picks the map in the lobby until a squad is locked in.
+All maps: radius-6 hex board, 2 Phases. Squad size and scoring come from the match settings (section 12). Every layout is point-symmetric, so both sides get mirrored terrain, Garrisons and pickups. The room creator picks the map in the lobby until a squad is locked in.
 - Proving Grounds (`three-beacons`): balanced range with a river, wreckage, a static field and rock spires.
 - Drift Field (`deep-space`): asteroid plates (height), drifting boulders (Impassable), wreck clusters (Debris) and nebula pockets (Static Field) around the flank beacons.
 - Lumen Lake (`lumen-lake`): the centre beacon stands on an island ringed by Water; ancient trees are Impassable; mossy banks give height; glowing spore patches act as Static Field.
+
+12. MATCH SETTINGS (HEXFRAME variants)
+--------------------------------------
+The room creator sets these in the lobby; they lock as soon as either squad is ready. The engine applies them in `resolveScenario` (`packages/engine/src/setup.ts`).
+- Squad size: 3v3, 4v4 or 5v5. Both squads must have exactly that many units. The Tactics deck stays at 9 cards. A 5v5 match adds one mirrored pair of objectives (5 instead of 3).
+- Objective layout:
+  - Map default: the map's own objective hexes (plus a seeded mirrored pair for 5v5).
+  - Random: new objective hexes are drawn with the match seed. Layouts stay point-symmetric: the centre hex when the count is odd, then mirrored pairs (h, −h). Every objective sits on a passable, empty hex reachable from both Bases, at least 3 hexes from each Base and at least 2 hexes from any other objective.
+- Objective mode:
+  - Beacon Control: section 10 contest rules; each beacon you control at the end of each Phase scores 3 VP.
+  - Prime Beacon: as Beacon Control, but the centre-most beacon (the Prime beacon) scores 6 VP and every other beacon scores 2 VP.
+  - Salvage Run: objectives are data cores. A unit moving onto a core picks it up (one core per unit); a carrier that is defeated or forced off drops it where it was. When a carrier ends its activation on or next to its own Base, the core is delivered: the player scores 4 VP and the core leaves the game. Cores are never captured by contest and don't score at the end of a Phase.
+- Defeats, Garrisons and Rescue score as normal in every mode.
 
 Interpretations (where the reference rules were ambiguous)
 ----------------------------------------------------------

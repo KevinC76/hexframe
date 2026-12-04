@@ -31,6 +31,9 @@ Each rule in `design-docs/RULES.md` maps to its engine code and at least one tes
 | R-OBJ | Contest by majority; neutralise; persistent control; carried objectives drop | `contestObjectives`, `dropCarried` | rules `R-OBJ` | 🟡 |
 | R-GARRISON | 1 HP, block like enemies, defeat/Rescue +2 VP | `dealDamage`, `RESCUE` | rules `R-OBJ` rescue | ✅ |
 | R-FUZZ | Random legal games terminate with a winner; invariants hold (all maps) | all | playthrough | ✅ |
+| R-MATCH | 3v3/4v4/5v5 squad size; presets per size; wrong size rejected | `resolveScenario`, `validateSquad`, server `room:setOptions` | match-options `R-MATCH`, smoke | ✅ |
+| R-LAYOUT | Fixed/Random objective layouts are symmetric, passable, reachable, spaced, away from Bases; seeded | `resolveScenario` (`setup.ts`) | match-options `R-LAYOUT` | ✅ |
+| R-MODE | Beacon Control 3 VP; Prime Beacon 6/2 VP; Salvage Run carry + deliver 4 VP, cores never captured | `endPhase`, `deliverCarried`, `contestObjectives` | match-options `R-MODE`, `R-FUZZ match options` | ✅ |
 | R-SCEN | Every map is point-symmetric, placements on passable hexes, all placements reachable | `packages/content/src/maps.ts` | scenarios | ✅ |
 | R-CARRIER | Carriers | — | — | ⏳ |
 | R-MISC | Remote Weapon Systems, Reinforcements, Swap, Reposition, Challenge | — | — | ⏳ |

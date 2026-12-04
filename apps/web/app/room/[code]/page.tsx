@@ -2,8 +2,9 @@
 import { MapPicker } from "@/components/MapPicker";
 import { TacticsCard } from "@/components/cards/TacticsCard";
 import { ActionDock, CursorHint, useKeyboardControls, WeaponPicker } from "@/components/hud/Controls";
-import { CONTENT, PRESET_SQUADS } from "@hexframe/content";
-import { validateSquad, type GameEvent, type GameState, type Side } from "@hexframe/engine";
+import { CONTENT, PRESET_SQUADS, presetSquad } from "@hexframe/content";
+import { MatchSettings } from "@/components/MatchSettings";
+import { MODE_INFO, validateSquad, type GameEvent, type GameState, type MatchOptions, type Side } from "@hexframe/engine";
 import dynamic from "next/dynamic";
 import { use, useEffect, useMemo, useState } from "react";
 import { ActivePanel, BattleLog, DiceTray, ErrorToast, GameOver, Hand, PendingPrompt, TerrainChip, TimelineTrack, TopBar, TurnBanner } from "@/components/hud/Hud";
@@ -59,7 +60,8 @@ export default function RoomPage({ params }: { params: Promise<{ code: string }>
 
 function Lobby({ lobby }: { lobby: LobbyView }) {
   const you = useGame((x) => x.you)!;
-  const scenario = CONTENT.scenarios[lobby.scenarioId]!;
+  const scenario = { ...CONTENT.scenarios[lobby.scenarioId]!, squadSize: lobby.options.squadSize };
+  const locked = lobby.squadsReady.RED || lobby.squadsReady.BLUE;
   const [units, setUnits] = useState<string[]>([]);
   const [deck, setDeck] = useState<string[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
@@ -81,6 +83,11 @@ function Lobby({ lobby }: { lobby: LobbyView }) {
     if (scenarioId === lobby.scenarioId) return;
     const res = await emitAck("room:setScenario", { scenarioId });
     setMsg(res.ok ? null : res.error);
+  };
+  const setOptions = async (options: MatchOptions) => {
+    const res = await emitAck("room:setOptions", options);
+    setMsg(res.ok ? null : res.error);
+    if (res.ok && units.length > options.squadSize) setUnits(units.slice(0, options.squadSize));
   };
   const submit = async () => {
     const res = await emitAck("squad:submit", { unitIds: units, deck });
@@ -124,14 +131,34 @@ function Lobby({ lobby }: { lobby: LobbyView }) {
         <p className="text-xs opacity-70">{scenario.description}</p>
       </div>
 
+      <div className="panel space-y-2 p-4">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-bold">
+            Match: {lobby.options.squadSize}v{lobby.options.squadSize} · {MODE_INFO[lobby.options.mode].label}
+          </h2>
+          <span className="text-xs opacity-60">
+            {you === "RED" ? (locked ? "Settings locked: a squad is ready." : "You set the rules for this match.") : "The room creator sets the rules."}
+          </span>
+        </div>
+        <MatchSettings value={lobby.options} onChange={you === "RED" && !locked ? setOptions : undefined} />
+      </div>
+
       {submitted ? (
         <div className="panel p-6 text-center">Squad locked in. Waiting for the opponent…</div>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm opacity-70">Quick presets:</span>
-            {Object.entries(PRESET_SQUADS).map(([k, p]) => (
-              <button key={k} className="btn" onClick={() => (setUnits(p.unitIds), setDeck(p.deck))}>
+            {(Object.keys(PRESET_SQUADS) as (keyof typeof PRESET_SQUADS)[]).map((k) => (
+              <button
+                key={k}
+                className="btn"
+                onClick={() => {
+                  const p = presetSquad(k, lobby.options.squadSize);
+                  setUnits(p.unitIds);
+                  setDeck(p.deck);
+                }}
+              >
                 {k === "accord" ? "Meridian Accord" : "Ashen Dominion"}
               </button>
             ))}

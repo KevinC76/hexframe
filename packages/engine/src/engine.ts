@@ -18,6 +18,7 @@ import { add, adjacent, distance, eq, key, rotate } from "./hex";
 import { hasLos } from "./los";
 import { reachable } from "./movement";
 import { rollD10, shuffle } from "./rng";
+import { DEFAULT_OPTIONS, resolveScenario, type MatchOptions } from "./setup";
 import { validateSquad, type SquadInput } from "./squad";
 import {
   other,
@@ -75,9 +76,11 @@ export function createGame(
   scenarioId: string,
   squads: Record<Side, SquadInput>,
   seed: number,
+  options: MatchOptions = DEFAULT_OPTIONS,
 ): { state: GameState; events: GameEvent[] } {
-  const scenario = content.scenarios[scenarioId];
-  if (!scenario) throw new Error(`Unknown scenario ${scenarioId}`);
+  const baseScenario = content.scenarios[scenarioId];
+  if (!baseScenario) throw new Error(`Unknown scenario ${scenarioId}`);
+  const scenario = resolveScenario(baseScenario, options, seed);
   for (const side of SIDES) {
     const errs = validateSquad(content, scenario, squads[side]);
     if (errs.length) throw new Error(`${side} squad illegal: ${errs.join(" ")}`);
@@ -91,6 +94,7 @@ export function createGame(
   const s: GameState = {
     version: 1,
     scenarioId,
+    match: options,
     map: scenario.map,
     phases: scenario.phases,
     goals: scenario.goals,
@@ -146,7 +150,13 @@ export function createGame(
   for (const p of scenario.placements) {
     if (p.kind === "GARRISON") s.garrisons[`G${++g}`] = { id: `G${g}`, side: p.side, hex: { q: p.q, r: p.r } };
     if (p.kind === "OBJECTIVE")
-      s.objectives[p.id] = { id: p.id, hex: { q: p.q, r: p.r }, controller: null, pickup: !!p.pickup };
+      s.objectives[p.id] = {
+        id: p.id,
+        hex: { q: p.q, r: p.r },
+        controller: null,
+        pickup: !!p.pickup,
+        ...(p.vp !== undefined ? { vp: p.vp } : {}),
+      };
     if (p.kind === "UPGRADE") s.pickups[`P${++pk}`] = { id: `P${pk}`, kind: p.upgrade, hex: { q: p.q, r: p.r } };
     if (p.kind === "ENERGY") s.pickups[`P${++pk}`] = { id: `P${pk}`, kind: "ENERGY", hex: { q: p.q, r: p.r } };
   }
@@ -322,6 +332,7 @@ function finishActivation(ctx: Ctx, contest: boolean): void {
   if (!act) return;
   const u = s.units[act.unitId]!;
   if (contest && u.hex) contestObjectives(ctx, u);
+  if (u.hex) deliverCarried(ctx, u);
   s.lastActedSide = act.side;
   s.activation = null;
   s.attack = null;
@@ -335,9 +346,10 @@ function endPhase(ctx: Ctx): void {
   for (const goal of s.goals) {
     if (goal.kind === "OBJECTIVE_CONTROL" && goal.phases.includes(phase)) {
       for (const o of Object.values(s.objectives)) {
-        if (o.controller) {
-          s.players[o.controller].vp += goal.vpPerObjective;
-          emit(ctx, { t: "VP", side: o.controller, amount: goal.vpPerObjective, reason: `Objective ${o.id}` });
+        if (o.controller && !o.pickup) {
+          const amount = o.vp ?? goal.vpPerObjective;
+          s.players[o.controller].vp += amount;
+          emit(ctx, { t: "VP", side: o.controller, amount, reason: `Objective ${o.id}` });
         }
       }
     }
@@ -514,10 +526,24 @@ function dropCarried(ctx: Ctx, u: UnitState, at: Hex): void {
   u.carrying = null;
 }
 
+/** Salvage: a unit ending its activation on or next to its own Base delivers what it carries. */
+function deliverCarried(ctx: Ctx, u: UnitState): void {
+  const { s } = ctx;
+  const goal = s.goals.find((g) => g.kind === "DELIVER");
+  if (!goal || goal.kind !== "DELIVER" || !u.carrying || !u.hex) return;
+  if (distance(u.hex, s.bases[u.side]) > 1) return;
+  const id = u.carrying;
+  delete s.objectives[id];
+  u.carrying = null;
+  s.players[u.side].vp += goal.vpPerDelivery;
+  emit(ctx, { t: "OBJECTIVE_DELIVERED", unitId: u.id, objectiveId: id, side: u.side });
+  emit(ctx, { t: "VP", side: u.side, amount: goal.vpPerDelivery, reason: `Delivered ${id}` });
+}
+
 function contestObjectives(ctx: Ctx, u: UnitState): void {
   const { s } = ctx;
   for (const o of Object.values(s.objectives)) {
-    if (!o.hex || distance(o.hex, u.hex!) > 1) continue;
+    if (o.pickup || !o.hex || distance(o.hex, u.hex!) > 1) continue;
     const near = deployedUnits(s).filter((x) => x.hex && distance(x.hex, o.hex!) <= 1);
     const mine = near.filter((x) => x.side === u.side).length;
     const theirs = near.length - mine;
