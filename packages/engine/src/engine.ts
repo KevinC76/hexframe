@@ -208,6 +208,10 @@ export function applyCommand(
   const ctx: Ctx = { content, s, events: [] };
   try {
     if (s.status === "ENDED") fail("The game is over.");
+    if (command.type === "SURRENDER") {
+      surrender(ctx, side);
+      return { ok: true, state: s, events: ctx.events };
+    }
     if (s.pending) {
       if (s.pending.awaiting !== side) fail("Waiting for the other player.");
       handlePending(ctx, side, command);
@@ -338,6 +342,19 @@ function finishActivation(ctx: Ctx, contest: boolean): void {
   s.attack = null;
   s.pending = null;
   emit(ctx, { t: "ACTIVATION_ENDED", unitId: u.id });
+}
+
+/** A player concedes: the opponent wins immediately, whatever the VP. */
+function surrender(ctx: Ctx, side: Side): void {
+  const { s } = ctx;
+  s.activation = null;
+  s.attack = null;
+  s.pending = null;
+  s.status = "ENDED";
+  s.winner = other(side);
+  s.surrendered = side;
+  emit(ctx, { t: "SURRENDERED", side });
+  emit(ctx, { t: "GAME_ENDED", winner: s.winner, vp: { RED: s.players.RED.vp, BLUE: s.players.BLUE.vp }, surrendered: side });
 }
 
 function endPhase(ctx: Ctx): void {

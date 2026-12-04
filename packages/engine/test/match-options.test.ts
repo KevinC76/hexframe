@@ -206,3 +206,24 @@ describe("R-VARIANT random map variants", () => {
     }
   });
 });
+
+describe("R-SURRENDER conceding", () => {
+  const fresh = () => createGame(content, "three-beacons", { RED: presetSquad("accord", 3), BLUE: presetSquad("dominion", 3) }, 11).state;
+  for (const side of ["RED", "BLUE"] as const)
+    it(`${side} may surrender at any time, even off-turn; the opponent wins`, () => {
+      const s = fresh();
+      s.players[side].vp = 50; // VP lead does not matter
+      const res = applyCommand(content, s, side, { type: "SURRENDER" });
+      const st = ok(res);
+      expect(st.status).toBe("ENDED");
+      expect(st.winner).toBe(side === "RED" ? "BLUE" : "RED");
+      expect(st.surrendered).toBe(side);
+      expect(st.activation).toBeNull();
+      if (res.ok) expect(res.events.map((e) => e.t)).toEqual(["SURRENDERED", "GAME_ENDED"]);
+    });
+  it("no commands are accepted after a surrender", () => {
+    const st = ok(applyCommand(content, fresh(), "RED", { type: "SURRENDER" }));
+    expect(applyCommand(content, st, "BLUE", { type: "SURRENDER" }).ok).toBe(false);
+    expect(applyCommand(content, st, "BLUE", { type: "END_ACTIVATION" }).ok).toBe(false);
+  });
+});

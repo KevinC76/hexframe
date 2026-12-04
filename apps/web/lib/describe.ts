@@ -69,6 +69,8 @@ export function describeEvent(s: GameState | null, e: GameEvent): string | null 
       return `${n(e.unitId)} is ${String(e.mode).toLowerCase()}ed.`;
     case "PHASE_ENDED":
       return `— Phase ${e.phase} ends —`;
+    case "SURRENDERED":
+      return `🏳 ${e.side} surrenders.`;
     case "GAME_ENDED":
       return `🏁 ${e.winner} wins!`;
     default:

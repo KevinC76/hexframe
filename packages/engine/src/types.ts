@@ -356,6 +356,8 @@ export interface GameState {
   attack: AttackContext | null;
   pending: Pending | null;
   winner: Side | null;
+  /** Set when the game ended because this side surrendered. */
+  surrendered?: Side;
   seq: number;
 }
 
@@ -378,6 +380,8 @@ export type Command =
   | { type: "PLAY_TACTICS"; cardId: string; moveTo?: Hex }
   | { type: "RESPOND"; sourceUnitId: string; abilityId?: string; cardId?: string }
   | { type: "PASS" }
+  /** Concede the match. Allowed for either player at any time while the game is running. */
+  | { type: "SURRENDER" }
   | { type: "FORCED_MOVE"; path: Hex[] }
   | { type: "END_ACTIVATION" };
 

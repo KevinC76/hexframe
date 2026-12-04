@@ -21,6 +21,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("PLAY_TACTICS"), cardId: id, moveTo: hex.optional() }),
   z.object({ type: z.literal("RESPOND"), sourceUnitId: id, abilityId: id.optional(), cardId: id.optional() }),
   z.object({ type: z.literal("PASS") }),
+  z.object({ type: z.literal("SURRENDER") }),
   z.object({ type: z.literal("FORCED_MOVE"), path: z.array(hex).max(10) }),
   z.object({ type: z.literal("END_ACTIVATION") }),
 ]);

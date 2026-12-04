@@ -8,7 +8,7 @@ Squads of procedurally built 3D mechs fight over three signal beacons on one of 
   - objective mode: **Beacon Control**, **Prime Beacon** (centre beacon worth 6 VP) or **Salvage Run** (carry data cores home for 4 VP);
   - objective layout: the map's own, or **random** (seeded, always mirrored for both sides);
   - terrain: the original board, or **shuffled** (default): every match generates a new board in the map's style (hills, water, debris, static fields, blockers, Garrisons and upgrades), always mirrored and fully connected.
-- **Authoritative rules engine** (pure TypeScript, seeded dice, 114 tests including full randomized games on every map, mode and squad size).
+- **Authoritative rules engine** (pure TypeScript, seeded dice, 117 tests including full randomized games on every map, mode and squad size).
 - **3D battlefield** with React Three Fiber: themed maps with backdrops, animated water and static fields, trees and drifting boulders, beacons, garrisons and upgrades.
 - **Animated combat**: melee lunges and blade arcs, ranged tracers, beams, artillery and missile salvos; damage lands on impact.
 - **3D ten-sided dice** that tumble and settle on the server's result; tactics cards with an original holo card design.
@@ -83,6 +83,8 @@ pnpm --filter @hexframe/web e2e        # Playwright: map + match settings, click
 - Click a **ringed enemy** to attack. If several weapons can reach it, a small picker opens next to the cursor.
 - Area weapons, Energize, Rescue and Command abilities are in the action dock at the bottom.
 - Keys: `Esc` cancels, `E` ends the activation, `R` rotates an area pattern.
+- Minimal HUD: the timeline collapses to a "who acts next" strip (click **▸ Timeline** to expand), and the battle log sits bottom-right and minimises to its last line. Both choices are remembered.
+- **🏳 Surrender** (top bar) concedes after a confirmation; the opponent wins immediately.
 
 Full rules: [`design-docs/RULES.md`](design-docs/RULES.md), also shown in-game at `/rules`.
 

@@ -53,7 +53,7 @@ test("two players create, join, draft and start a 3D match", async ({ browser })
   for (const p of [a, b]) {
     await expect(p.locator("canvas").first()).toBeVisible({ timeout: 20_000 });
     await expect(p.getByTestId("mode-badge")).toContainText(`${SIZE}v${SIZE} · ${MODE}`);
-    await expect(p.getByText(/Timeline — Phase 1/)).toBeVisible();
+    await expect(p.getByTestId("timeline")).toBeVisible();
   }
   await a.waitForTimeout(2500); // let the scene render
   await a.screenshot({ path: `${SHOTS}/2-match-red.png` });
@@ -83,6 +83,34 @@ test("two players create, join, draft and start a 3D match", async ({ browser })
   // Refresh: the seat is restored from localStorage.
   await b.reload();
   await expect(b.locator("canvas").first()).toBeVisible({ timeout: 20_000 });
+
+  // Minimal HUD: the timeline expands/collapses, the battle log minimises to one line.
+  const tl = a.getByTestId("timeline");
+  const tlToggle = tl.getByRole("button", { name: /Timeline/ });
+  const wasOpen = (await tlToggle.getAttribute("aria-expanded")) === "true";
+  await tlToggle.click();
+  await expect(tlToggle).toHaveAttribute("aria-expanded", wasOpen ? "false" : "true");
+  await a.screenshot({ path: `${SHOTS}/5-timeline-toggled.png` });
+  await tlToggle.click();
+  const logToggle = a.getByTestId("battle-log").getByRole("button", { name: /Battle log/ });
+  await logToggle.click();
+  await expect(logToggle).toHaveAttribute("aria-expanded", "false");
+  await a.screenshot({ path: `${SHOTS}/6-log-minimised.png` });
+  await logToggle.click();
+
+  // Surrender asks for confirmation; cancelling keeps the match going.
+  await a.getByRole("button", { name: /Surrender/ }).click();
+  await expect(a.getByRole("dialog")).toContainText("Surrender this match?");
+  await a.screenshot({ path: `${SHOTS}/7-surrender-confirm.png` });
+  await a.getByRole("button", { name: "Keep fighting" }).click();
+  await expect(a.getByRole("dialog")).toHaveCount(0);
+  await a.getByRole("button", { name: /Surrender/ }).click();
+  await a.getByRole("button", { name: "Yes, surrender" }).click();
+  for (const p of [a, b]) {
+    await expect(p.getByText("BLUE wins", { exact: true }).first()).toBeVisible();
+    await expect(p.getByText("RED surrendered.")).toBeVisible();
+  }
+  await b.screenshot({ path: `${SHOTS}/8-opponent-surrendered.png` });
 
   expect(errA, errA.join("\n")).toEqual([]);
   expect(errB, errB.join("\n")).toEqual([]);

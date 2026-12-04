@@ -3,6 +3,7 @@ import { CONTENT, TERRAIN_HELP } from "@hexframe/content";
 import { adjacent, DEFAULT_OPTIONS, eq as eqHex, MODE_INFO, pendingOptions, type GameState, type Side, type TacticsCardDef, type UnitState } from "@hexframe/engine";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { DieTone } from "@/components/three/Dice";
 import { describeEvent, pieceName } from "@/lib/describe";
 import { isMyTurn, sendCommand, useHighlights } from "@/lib/interaction";
@@ -12,37 +13,98 @@ import { useGame, type DiceRoll } from "@/lib/store";
 const SIDE_TXT: Record<Side, string> = { RED: "text-[var(--red)]", BLUE: "text-[var(--blue)]" };
 const SIDE_BG: Record<Side, string> = { RED: "bg-[var(--red)]", BLUE: "bg-[var(--blue)]" };
 
+/** A boolean UI preference remembered in localStorage (collapsed panels, etc.). */
+function usePref(key: string, initial: boolean): [boolean, (v: boolean) => void] {
+  const [v, setV] = useState(initial);
+  useEffect(() => {
+    const saved = localStorage.getItem(`hexframe:${key}`);
+    if (saved !== null) setV(saved === "1");
+  }, [key]);
+  return [
+    v,
+    (next: boolean) => {
+      setV(next);
+      localStorage.setItem(`hexframe:${key}`, next ? "1" : "0");
+    },
+  ];
+}
+
 export function TopBar() {
   const s = useGame((x) => x.state)!;
   const you = useGame((x) => x.you);
   const lobby = useGame((x) => x.lobby);
+  const [confirming, setConfirming] = useState(false);
   const phase = Math.min(s.phases, Math.ceil(s.currentTick / 10));
   const round = ((s.currentTick - 1) % 10) + 1;
+  const match = s.match ?? DEFAULT_OPTIONS;
+  const away = (["RED", "BLUE"] as const).some((x) => lobby?.seats[x] && !lobby.seats[x]!.connected);
   return (
-    <div className="panel flex items-center gap-6 px-4 py-2 text-sm">
-      <span className="font-black tracking-widest">HEXFRAME</span>
-      <span>
-        Room <b className="font-mono">{lobby?.code}</b>
+    <div className="panel flex h-9 items-center gap-3 px-3 text-xs" data-testid="top-bar">
+      <span className="font-black tracking-[0.25em] opacity-80">HEXFRAME</span>
+      <span className="rounded bg-white/5 px-2 py-0.5 font-mono" title="Phase · Round">
+        P{phase} · R{round}
       </span>
-      <span>
-        Phase <b>{phase}</b>/{s.phases} · Round <b>{round}</b>
+      <span className="flex items-center gap-1.5 rounded bg-white/5 px-2 py-0.5 font-bold" title={`${lobby?.seats.RED?.name ?? "RED"} vs ${lobby?.seats.BLUE?.name ?? "BLUE"}`}>
+        <span className={SIDE_TXT.RED}>{s.players.RED.vp}</span>
+        <span className="opacity-40">:</span>
+        <span className={SIDE_TXT.BLUE}>{s.players.BLUE.vp}</span>
+        <span className="font-normal opacity-50">VP</span>
       </span>
-      <span className="rounded bg-amber-300/10 px-2 py-0.5 text-xs text-amber-200" title={MODE_INFO[(s.match ?? DEFAULT_OPTIONS).mode].summary} data-testid="mode-badge">
-        {(s.match ?? DEFAULT_OPTIONS).squadSize}v{(s.match ?? DEFAULT_OPTIONS).squadSize} · {MODE_INFO[(s.match ?? DEFAULT_OPTIONS).mode].label}
+      <span className="text-amber-200/90" title={MODE_INFO[match.mode].summary} data-testid="mode-badge">
+        {match.squadSize}v{match.squadSize} · {MODE_INFO[match.mode].label}
       </span>
-      <span className={SIDE_TXT.RED}>
-        RED {lobby?.seats.RED?.name} <b className="text-lg">{s.players.RED.vp}</b> VP
+      {away && <span className="text-amber-300">opponent disconnected…</span>}
+      <span className="ml-auto flex items-center gap-2 opacity-80">
+        <span className={`h-2 w-2 rounded-full ${you ? SIDE_BG[you] : ""}`} />
+        <span>
+          {you ? lobby?.seats[you]?.name : ""} · <span className="font-mono">{lobby?.code}</span>
+        </span>
       </span>
-      <span className={SIDE_TXT.BLUE}>
-        BLUE {lobby?.seats.BLUE?.name} <b className="text-lg">{s.players.BLUE.vp}</b> VP
-      </span>
-      <span className="ml-auto opacity-80">
-        You are <b className={you ? SIDE_TXT[you] : ""}>{you}</b>
-        {(["RED", "BLUE"] as const).some((x) => lobby?.seats[x] && !lobby.seats[x]!.connected) && (
-          <span className="ml-3 text-amber-300">opponent disconnected…</span>
-        )}
-      </span>
+      {you && s.status === "PLAYING" && (
+        <button className="rounded border border-red-400/40 px-2 py-0.5 text-red-300 hover:bg-red-500/15" onClick={() => setConfirming(true)}>
+          🏳 Surrender
+        </button>
+      )}
+      {confirming && <SurrenderDialog onClose={() => setConfirming(false)} />}
     </div>
+  );
+}
+
+/** Asks twice before conceding: the match ends immediately and cannot be undone. */
+function SurrenderDialog({ onClose }: { onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  // Portal to <body>: the top bar's backdrop blur would otherwise trap a fixed overlay inside it.
+  return createPortal(
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby="surrender-title" className="panel w-80 space-y-3 p-5 text-sm" onClick={(e) => e.stopPropagation()}>
+        <h2 id="surrender-title" className="text-lg font-black">
+          Surrender this match?
+        </h2>
+        <p className="opacity-80">Your opponent wins immediately, whatever the score. This cannot be undone.</p>
+        <div className="flex justify-end gap-2">
+          <button className="btn" autoFocus onClick={onClose}>
+            Keep fighting
+          </button>
+          <button
+            className="btn border-red-400/60 bg-red-600/80 text-white hover:bg-red-600"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              await sendCommand({ type: "SURRENDER" });
+              onClose();
+            }}
+          >
+            Yes, surrender
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -54,7 +116,7 @@ export function TimelineTrack() {
     <div
       key={u.id}
       title={pieceName(s, u.id)}
-      className={`${SIDE_BG[u.side]} flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-black text-black ${s.activation?.unitId === u.id ? "ring-2 ring-yellow-300" : ""} ${u.hex ? "" : "opacity-60"}`}
+      className={`${SIDE_BG[u.side]} flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-black text-black ${s.activation?.unitId === u.id ? "ring-2 ring-yellow-300" : ""} ${u.hex ? "" : "opacity-60"}`}
     >
       {CONTENT.units[u.defId]!.name.slice(0, 2).toUpperCase()}
     </div>
@@ -64,22 +126,48 @@ export function TimelineTrack() {
       .filter((u) => u.side === side && u.tick === tick)
       .sort((a, b) => a.stack - b.stack);
   const later = Object.values(s.units).filter((u) => u.tick > lo + 10);
+  const [open, setOpen] = usePref("timeline-open", false);
+  const queue = Object.values(s.units)
+    .filter((u) => u.tick >= s.currentTick)
+    .sort((a, b) => a.tick - b.tick || a.stack - b.stack)
+    .slice(0, 6);
   return (
-    <div className="panel px-3 py-2">
-      <div className="mb-1 text-[11px] uppercase tracking-wider opacity-60">Timeline — Phase {Math.min(phase, s.phases)}</div>
-      <div className="flex gap-1">
-        {Array.from({ length: 10 }, (_, i) => lo + i + 1).map((tick) => (
-          <div key={tick} className={`flex w-12 flex-col items-center gap-1 rounded-md py-1 ${tick === s.currentTick ? "bg-yellow-300/15 ring-1 ring-yellow-300/50" : "bg-white/5"}`}>
-            <div className="flex min-h-6 flex-col gap-0.5">{at(tick, "RED").map(token)}</div>
-            <div className="text-xs font-bold opacity-70">{tick - lo}</div>
-            <div className="flex min-h-6 flex-col gap-0.5">{at(tick, "BLUE").map(token)}</div>
+    <div className="panel px-2 py-1.5" data-testid="timeline">
+      <div className="flex items-center gap-2">
+        <button
+          className="text-[10px] uppercase tracking-wider opacity-60 hover:opacity-100"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          title={open ? "Collapse timeline" : "Expand timeline"}
+        >
+          {open ? "▾" : "▸"} Timeline
+        </button>
+        {!open && (
+          <div className="flex items-center gap-1" data-testid="timeline-compact">
+            {queue.map((u) => (
+              <div key={u.id} className="flex items-center gap-0.5">
+                {token(u)}
+                <span className="text-[9px] opacity-50">{((u.tick - 1) % 10) + 1}</span>
+              </div>
+            ))}
           </div>
-        ))}
-        <div className="flex w-16 flex-col items-center justify-center gap-0.5 rounded-md bg-white/5 py-1 text-[10px]">
-          <span className="opacity-60">later</span>
-          <div className="flex flex-wrap justify-center gap-0.5">{later.map(token)}</div>
-        </div>
+        )}
       </div>
+      {open && (
+        <div className="mt-1 flex gap-0.5">
+          {Array.from({ length: 10 }, (_, i) => lo + i + 1).map((tick) => (
+            <div key={tick} className={`flex w-8 flex-col items-center gap-0.5 rounded py-0.5 ${tick === s.currentTick ? "bg-yellow-300/15 ring-1 ring-yellow-300/50" : "bg-white/[0.04]"}`}>
+              <div className="flex min-h-5 flex-col gap-0.5">{at(tick, "RED").map(token)}</div>
+              <div className="text-[10px] font-bold opacity-60">{tick - lo}</div>
+              <div className="flex min-h-5 flex-col gap-0.5">{at(tick, "BLUE").map(token)}</div>
+            </div>
+          ))}
+          <div className="flex w-10 flex-col items-center justify-center gap-0.5 rounded bg-white/[0.04] py-0.5 text-[9px]">
+            <span className="opacity-50">later</span>
+            <div className="flex flex-wrap justify-center gap-0.5">{later.map(token)}</div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -367,16 +455,29 @@ const DIE_CLASS: Record<DieTone, string> = {
 export function BattleLog() {
   const log = useGame((x) => x.log);
   const s = useGame((x) => x.state);
+  const [open, setOpen] = usePref("log-open", true);
   const ref = useRef<HTMLDivElement>(null);
+  const lines = log.map((e) => describeEvent(s, e)).filter((l): l is string => !!l);
   useEffect(() => {
     ref.current?.scrollTo({ top: ref.current.scrollHeight });
-  }, [log.length]);
+  }, [lines.length, open]);
   return (
-    <div ref={ref} className="panel h-48 w-80 overflow-y-auto p-2 font-mono text-[11px] leading-snug">
-      {log.map((e, i) => {
-        const line = describeEvent(s, e);
-        return line ? <div key={i}>{line}</div> : null;
-      })}
+    <div className="panel w-80 overflow-hidden font-mono text-[11px] leading-snug" data-testid="battle-log">
+      <button
+        className="flex w-full items-center gap-2 px-2 py-1 text-left font-sans text-[10px] uppercase tracking-wider opacity-70 hover:opacity-100"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+      >
+        <span>{open ? "▾" : "▸"} Battle log</span>
+        {!open && <span className="truncate font-mono normal-case tracking-normal opacity-80">{lines.at(-1)}</span>}
+      </button>
+      {open && (
+        <div ref={ref} className="h-40 overflow-y-auto px-2 pb-2">
+          {lines.map((l, i) => (
+            <div key={i}>{l}</div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -400,6 +501,7 @@ export function GameOver({ s }: { s: GameState }) {
         <div className="text-4xl font-black">
           <span className={SIDE_TXT[s.winner!]}>{s.winner}</span> wins
         </div>
+        {s.surrendered && <div className="text-amber-300">{s.surrendered} surrendered.</div>}
         <div>
           RED {s.players.RED.vp} VP · BLUE {s.players.BLUE.vp} VP
         </div>

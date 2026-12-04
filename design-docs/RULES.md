@@ -144,6 +144,7 @@ The room creator sets these in the lobby; they lock as soon as either squad is r
   - Prime Beacon: as Beacon Control, but the centre-most beacon (the Prime beacon) scores 6 VP and every other beacon scores 2 VP.
   - Salvage Run: objectives are data cores. A unit moving onto a core picks it up (one core per unit); a carrier that is defeated or forced off drops it where it was. When a carrier ends its activation on or next to its own Base, the core is delivered: the player scores 4 VP and the core leaves the game. Cores are never captured by contest and don't score at the end of a Phase.
 - Defeats, Garrisons and Rescue score as normal in every mode.
+- Surrender: either player may concede at any time, on or off their turn (the client asks for confirmation first). The game ends at once and the opponent wins regardless of VP.
 
 Interpretations (where the reference rules were ambiguous)
 ----------------------------------------------------------

@@ -231,11 +231,11 @@ function Match({ state }: { state: GameState }) {
   useKeyboardControls();
   useEffect(() => installDevtools(), []);
   return (
-    <main className="relative h-screen w-screen overflow-hidden">
+    <main className="fixed inset-0 overflow-clip">
       <div className="absolute inset-0">
         <Board />
       </div>
-      <div className="pointer-events-none absolute inset-0 flex flex-col gap-2 p-3 [&>*]:pointer-events-auto">
+      <div className="pointer-events-none absolute inset-0 flex flex-col gap-2 overflow-clip p-3 [&>*]:pointer-events-auto">
         <TopBar />
         <div className="flex items-start gap-2">
           <TimelineTrack />
@@ -250,11 +250,13 @@ function Match({ state }: { state: GameState }) {
           </div>
           <div className="max-h-full space-y-2 overflow-y-auto">
             <ActivePanel />
-            <BattleLog />
           </div>
         </div>
         <ActionDock />
         <Hand />
+      </div>
+      <div className="absolute bottom-3 right-3 z-20">
+        <BattleLog />
       </div>
       <WeaponPicker />
       <CursorHint />
