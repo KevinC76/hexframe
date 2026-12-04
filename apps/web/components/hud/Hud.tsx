@@ -1,10 +1,12 @@
 "use client";
 import { CONTENT, TERRAIN_HELP } from "@hexframe/content";
 import { adjacent, eq as eqHex, pendingOptions, type GameState, type Side, type TacticsCardDef, type UnitState } from "@hexframe/engine";
-import { useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
+import type { DieTone } from "@/components/three/Dice";
 import { describeEvent, pieceName } from "@/lib/describe";
 import { isMyTurn, sendCommand, useHighlights } from "@/lib/interaction";
-import { useGame } from "@/lib/store";
+import { useGame, type DiceRoll } from "@/lib/store";
 
 const SIDE_TXT: Record<Side, string> = { RED: "text-[var(--red)]", BLUE: "text-[var(--blue)]" };
 const SIDE_BG: Record<Side, string> = { RED: "bg-[var(--red)]", BLUE: "bg-[var(--blue)]" };
@@ -265,26 +267,80 @@ export function PendingPrompt() {
   );
 }
 
+const DiceCanvas = dynamic(() => import("@/components/three/Dice"), { ssr: false });
+const ROLL_MS = 1100;
+const STAGGER_MS = 70;
+
+function toneFor(d: DiceRoll, v: number, i: number): DieTone {
+  if (d.kind === "ROLL_OFF") {
+    const other = d.values[1 - i]!;
+    return v > other ? "crit" : v < other ? "miss" : "neutral";
+  }
+  if (v === 1) return "fail";
+  if (v >= 9) return "crit";
+  return v + (d.accuracy ?? 0) >= 4 ? "hit" : "miss";
+}
+
 export function DiceTray() {
   const dice = useGame((x) => x.lastDice);
+  const skip = useGame((x) => x.skipDice);
+  const [, tick] = useState(0);
+  const settleAt = dice ? dice.born + ROLL_MS + dice.values.length * STAGGER_MS : 0;
+  useEffect(() => {
+    if (!dice) return;
+    const t = setTimeout(() => tick((n) => n + 1), Math.max(0, settleAt - performance.now()) + 20);
+    return () => clearTimeout(t);
+  }, [dice, settleAt]);
   if (!dice) return null;
+  const settled = performance.now() >= settleAt;
+  const tones = dice.values.map((v, i) => toneFor(dice, v, i));
+  const hits = tones.filter((t) => t === "hit" || t === "crit").length;
+  const crits = tones.filter((t) => t === "crit").length;
+  const rows = Math.ceil(dice.values.length / 5);
   return (
-    <div className="panel px-3 py-2">
-      <div className="mb-1 text-[11px] uppercase tracking-wider opacity-60">{dice.label}</div>
-      <div className="flex flex-wrap gap-1">
+    <div className="panel w-80 px-3 py-2" data-testid="dice-tray">
+      <div className="flex items-center justify-between">
+        <div className="text-[11px] uppercase tracking-wider opacity-60">{dice.label}</div>
+        {!settled && (
+          <button className="text-[11px] underline opacity-70" onClick={skip}>
+            skip
+          </button>
+        )}
+      </div>
+      <div className="relative -mx-1" style={{ height: 130 + (rows - 1) * 60 }} onClick={skip}>
+        <DiceCanvas values={dice.values} tones={tones} born={dice.born} seed={dice.seed} />
+      </div>
+      <div className={`flex flex-wrap gap-1 transition-opacity ${settled ? "opacity-100" : "opacity-0"}`} data-testid="dice-values">
         {dice.values.map((v, i) => (
-          <span
-            key={`${i}-${v}-${dice.values.join()}`}
-            className={`die ${v >= 9 ? "bg-yellow-300 text-black" : v === 1 ? "bg-zinc-700 text-zinc-400" : v >= 4 ? "bg-emerald-500 text-black" : "bg-zinc-500 text-black"}`}
-          >
+          <span key={`${dice.seed}-${i}`} className={`die ${DIE_CLASS[tones[i]!]}`}>
             {v}
           </span>
         ))}
       </div>
-      <div className="mt-1 text-[10px] opacity-60">≥4 hits (before Accuracy) · 9–10 crit · 1 always misses</div>
+      {settled && (
+        <div className="mt-1 text-xs">
+          {dice.kind === "ATTACK" ? (
+            <>
+              <b className="text-emerald-300">{hits} hit{hits === 1 ? "" : "s"}</b>
+              {crits > 0 && <b className="ml-2 text-yellow-300">{crits} critical</b>}
+              {dice.accuracy === undefined && <span className="ml-2 opacity-60">(before Accuracy)</span>}
+            </>
+          ) : null}
+          {dice.summary && <div className="opacity-75">{dice.summary}</div>}
+        </div>
+      )}
+      <div className="mt-1 text-[10px] opacity-50">Hit on 4+ after Accuracy · 9–10 always hit &amp; crit · 1 always misses</div>
     </div>
   );
 }
+
+const DIE_CLASS: Record<DieTone, string> = {
+  crit: "bg-yellow-300 text-black",
+  hit: "bg-emerald-500 text-black",
+  miss: "bg-zinc-500 text-black",
+  fail: "bg-red-900 text-red-200",
+  neutral: "bg-zinc-300 text-black",
+};
 
 export function BattleLog() {
   const log = useGame((x) => x.log);

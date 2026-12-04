@@ -42,9 +42,19 @@ export interface AttackAnim {
 /** Time from the start of an attack animation to the moment it hits. */
 export const IMPACT_MS: Record<AttackKind, number> = { MELEE: 380, RANGED: 480, BEAM: 300, ARTILLERY: 800, AOE: 760 };
 export const ATTACK_TOTAL_MS = 1500;
-/** Delay before the attack animation starts, leaving time for the dice to land. */
-export let DICE_MS = 0;
-export const setDiceDelay = (ms: number) => (DICE_MS = ms);
+/** Delay before the attack animation starts, leaving time for the 3D dice to land. */
+export const DICE_MS = 1150;
+
+export interface DiceRoll {
+  values: number[];
+  label: string;
+  born: number;
+  seed: number;
+  /** Accuracy of the (first) target once known; decides which dice count as hits. */
+  accuracy?: number;
+  summary?: string;
+  kind: "ATTACK" | "ROLL_OFF";
+}
 
 export function attackKind(weaponId: string | undefined): AttackKind {
   const w = weaponId ? findWeapon(weaponId) : undefined;
@@ -73,7 +83,8 @@ interface GameStore {
   you: Side | null;
   state: GameState | null;
   log: GameEvent[];
-  lastDice: { values: number[]; label: string } | null;
+  lastDice: DiceRoll | null;
+  skipDice: () => void;
   mode: Mode;
   hover: Hex | null;
   error: string | null;
@@ -112,9 +123,39 @@ export const useGame = create<GameStore>((set, get) => ({
   setUpdate: ({ lobby, you, state, events }) => {
     const prev = get().state;
     let lastDice = get().lastDice;
+    const rollStart = performance.now();
     for (const e of events) {
       if (e.t === "DICE_ROLLED" || e.t === "DISARM_REROLL" || e.t === "EXTRA_DICE") {
-        lastDice = { values: e.dice as number[], label: e.t === "DICE_ROLLED" ? "Attack roll" : e.t === "EXTRA_DICE" ? "Extra dice" : "Disarm re-roll" };
+        const values = e.t === "EXTRA_DICE" && lastDice ? [...lastDice.values, ...(e.dice as number[])] : (e.dice as number[]);
+        lastDice = {
+          values,
+          label: e.t === "DICE_ROLLED" ? `Attack roll · Strength ${values.length}` : e.t === "EXTRA_DICE" ? "Extra dice" : "Disarm re-roll",
+          born: rollStart,
+          seed: ++fxId,
+          kind: "ATTACK",
+        };
+      }
+      if (e.t === "ROLL_OFF") {
+        lastDice = {
+          values: [e.red as number, e.blue as number],
+          label: "Roll-off · RED vs BLUE",
+          born: rollStart,
+          seed: ++fxId,
+          kind: "ROLL_OFF",
+          summary: `${e.first} acts first`,
+        };
+      }
+      if (e.t === "DAMAGE_RESOLVED" && lastDice?.kind === "ATTACK") {
+        const res = (e.results as { targetId: string; accuracy: number; hits: number; damage: number; prevented: number }[]) ?? [];
+        const s0 = state ?? prev;
+        const name = (id: string) => (s0?.units[id] ? CONTENT.units[s0.units[id]!.defId]?.name : "Garrison") ?? id;
+        lastDice = {
+          ...lastDice,
+          accuracy: res[0]?.accuracy,
+          summary: res
+            .map((r) => `${name(r.targetId)}: ${r.hits} hit${r.hits === 1 ? "" : "s"}${r.accuracy ? ` (Acc ${r.accuracy > 0 ? "+" : ""}${r.accuracy})` : ""} → ${r.damage} dmg${r.prevented ? `, ${r.prevented} blocked` : ""}`)
+            .join(" · "),
+        };
       }
     }
     // Visual effects derived from events, timed so that damage lands when the shot does.
@@ -202,6 +243,10 @@ export const useGame = create<GameStore>((set, get) => ({
     });
   },
   setMode: (mode) => set({ mode }),
+  skipDice: () => {
+    const d = get().lastDice;
+    if (d) set({ lastDice: { ...d, born: performance.now() - 5000 } });
+  },
   setHover: (hover) => set({ hover }),
   setError: (error) => set({ error }),
   pushFx: (f, delay = 0) => set({ fx: [...get().fx, { ...f, id: ++fxId, born: performance.now() + delay }] }),
