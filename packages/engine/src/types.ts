@@ -1,4 +1,5 @@
 import type { MatchOptions } from "./setup";
+import type { TerrainMix } from "./variants";
 // ─────────────────────────────────────────────────────────────
 // HEXFRAME engine types. Pure data: everything is JSON-serialisable.
 // ─────────────────────────────────────────────────────────────
@@ -187,6 +188,8 @@ export interface ScenarioDef {
   phases: number;
   goals: GoalDef[];
   placements: PlacementDef[];
+  /** Feature mix for random map variants (see variants.ts). */
+  terrainMix?: TerrainMix;
 }
 
 export interface ContentPack {

@@ -6,8 +6,9 @@ Squads of procedurally built 3D mechs fight over three signal beacons on one of 
 - **Online play by room code**: no login, no accounts. The room creator picks the map and the match settings:
   - **3v3, 4v4 or 5v5** squads;
   - objective mode: **Beacon Control**, **Prime Beacon** (centre beacon worth 6 VP) or **Salvage Run** (carry data cores home for 4 VP);
-  - objective layout: the map's own, or **random** (seeded, always mirrored for both sides).
-- **Authoritative rules engine** (pure TypeScript, seeded dice, 97 tests including full randomized games on every map, mode and squad size).
+  - objective layout: the map's own, or **random** (seeded, always mirrored for both sides);
+  - terrain: the original board, or **shuffled** (default): every match generates a new board in the map's style (hills, water, debris, static fields, blockers, Garrisons and upgrades), always mirrored and fully connected.
+- **Authoritative rules engine** (pure TypeScript, seeded dice, 114 tests including full randomized games on every map, mode and squad size).
 - **3D battlefield** with React Three Fiber: themed maps with backdrops, animated water and static fields, trees and drifting boulders, beacons, garrisons and upgrades.
 - **Animated combat**: melee lunges and blade arcs, ranged tracers, beams, artillery and missile salvos; damage lands on impact.
 - **3D ten-sided dice** that tumble and settle on the server's result; tactics cards with an original holo card design.

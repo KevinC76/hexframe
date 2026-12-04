@@ -61,7 +61,8 @@ export function installDevtools() {
       if (!state || !you || !isMyTurn(state, you)) return null;
       const cmd = botCommand(state, you, prefer);
       await sendCommand(cmd);
-      return cmd.type;
+      const err = useGame.getState().error;
+      return err ? `REJECTED ${cmd.type}: ${err}` : cmd.type;
     },
   };
 }

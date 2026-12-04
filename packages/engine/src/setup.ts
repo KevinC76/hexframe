@@ -5,6 +5,7 @@
  */
 import { distance, key, neighbors } from "./hex";
 import { nextRandom } from "./rng";
+import { randomVariant } from "./variants";
 import type { GoalDef, Hex, PlacementDef, ScenarioDef } from "./types";
 
 export const SQUAD_SIZES = [3, 4, 5] as const;
@@ -13,11 +14,15 @@ export const OBJECTIVE_MODES = ["CONTROL", "PRIORITY", "SALVAGE"] as const;
 export type ObjectiveMode = (typeof OBJECTIVE_MODES)[number];
 export const OBJECTIVE_LAYOUTS = ["FIXED", "RANDOM"] as const;
 export type ObjectiveLayout = (typeof OBJECTIVE_LAYOUTS)[number];
+export const TERRAIN_LAYOUTS = ["FIXED", "RANDOM"] as const;
+export type TerrainLayout = (typeof TERRAIN_LAYOUTS)[number];
 
 export interface MatchOptions {
   squadSize: SquadSize;
   mode: ObjectiveMode;
   layout: ObjectiveLayout;
+  /** RANDOM generates a new board variant (terrain, Garrisons, pickups) from the match seed. */
+  terrain?: TerrainLayout;
 }
 
 export const DEFAULT_OPTIONS: MatchOptions = { squadSize: 3, mode: "CONTROL", layout: "FIXED" };
@@ -47,7 +52,10 @@ export const objectiveCount = (size: SquadSize) => (size === 5 ? 5 : 3);
  * Builds the played scenario. Objectives from the base scenario are reused when the layout is FIXED
  * (adding a mirrored pair for 5v5); a RANDOM layout picks new mirrored positions with the seed.
  */
-export function resolveScenario(base: ScenarioDef, options: MatchOptions, seed: number): ScenarioDef {
+export function resolveScenario(original: ScenarioDef, options: MatchOptions, seed: number): ScenarioDef {
+  const fixedHexes = original.placements.filter((p) => p.kind === "OBJECTIVE").map((p) => ({ q: p.q, r: p.r }));
+  // A random variant keeps the map's own objective hexes clear when they are still used.
+  const base = options.terrain === "RANDOM" ? randomVariant(original, seed, options.layout === "FIXED" ? fixedHexes : []) : original;
   const others = base.placements.filter((p) => p.kind !== "OBJECTIVE");
   const fixed = base.placements.filter((p): p is Extract<PlacementDef, { kind: "OBJECTIVE" }> => p.kind === "OBJECTIVE");
   const want = objectiveCount(options.squadSize);

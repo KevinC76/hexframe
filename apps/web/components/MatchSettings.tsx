@@ -4,8 +4,9 @@ import { MODE_INFO, OBJECTIVE_MODES, SQUAD_SIZES, type MatchOptions } from "@hex
 
 const MODE_ICON: Record<MatchOptions["mode"], string> = { CONTROL: "◈", PRIORITY: "✦", SALVAGE: "⬢" };
 
-export function MatchSettings({ value, onChange }: { value: MatchOptions; onChange?: (next: MatchOptions) => void }) {
-  const set = (patch: Partial<MatchOptions>) => onChange?.({ ...value, ...patch });
+/** `onChange` receives only the changed fields, so quick successive clicks never overwrite each other. */
+export function MatchSettings({ value, onChange }: { value: MatchOptions; onChange?: (patch: Partial<MatchOptions>) => void }) {
+  const set = (patch: Partial<MatchOptions>) => onChange?.(patch);
   const pill = (active: boolean) =>
     `rounded-md border px-3 py-1.5 text-sm font-bold transition ${
       active ? "border-cyan-300 bg-cyan-300/15 text-cyan-100" : "border-white/10 bg-white/[0.03] text-slate-300"
@@ -44,6 +45,21 @@ export function MatchSettings({ value, onChange }: { value: MatchOptions; onChan
           ))}
         </div>
       </div>
+      <div className="flex items-center gap-2">
+        <span className="text-xs uppercase opacity-60">Terrain</span>
+        {(["FIXED", "RANDOM"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            className={pill((value.terrain ?? "FIXED") === t)}
+            aria-pressed={(value.terrain ?? "FIXED") === t}
+            disabled={!onChange}
+            onClick={() => set({ terrain: t })}
+          >
+            {t === "FIXED" ? "Original terrain" : "🗺️ Shuffle terrain"}
+          </button>
+        ))}
+      </div>
       <div className="grid gap-2 md:grid-cols-3">
         {OBJECTIVE_MODES.map((m) => (
           <button
@@ -69,6 +85,9 @@ export function MatchSettings({ value, onChange }: { value: MatchOptions; onChan
         {value.layout === "RANDOM"
           ? "Objectives are placed at random when the match starts: always mirrored for both sides, reachable and away from the Bases."
           : "Objectives use the map's own positions."}
+        {value.terrain === "RANDOM"
+          ? " Shuffle terrain builds a new board every match (hills, water, debris, static fields, blockers, Garrisons and upgrades) in this map's style, mirrored for both sides."
+          : ""}
       </p>
     </div>
   );

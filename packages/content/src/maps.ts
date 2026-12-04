@@ -55,6 +55,7 @@ const threeBeacons: ScenarioDef = {
     for (const [q, r] of [[4, -2], [5, -2], [4, -3], [3, -2]] as const) set(q, r, { terrain: "STATIC_FIELD" });
   }),
   ...STANDARD,
+  terrainMix: { hills: 3, water: 1, debris: 1, staticField: 1, blockers: 2, waterSize: 5 },
   placements: [
     { kind: "BASE", side: "RED", q: 0, r: 6 },
     { kind: "BASE", side: "BLUE", q: 0, r: -6 },
@@ -98,6 +99,7 @@ const driftField: ScenarioDef = {
     for (const [q, r] of [[-4, 3], [-5, 2], [-4, 2]] as const) set(q, r, { terrain: "STATIC_FIELD" });
   }),
   ...STANDARD,
+  terrainMix: { hills: 4, water: 0, debris: 2, staticField: 2, blockers: 3 },
   placements: mirrored(
     [
       { kind: "BASE", side: "RED", q: 0, r: 6 },
@@ -141,6 +143,7 @@ const lumenLake: ScenarioDef = {
     set(-4, 4, { terrain: "STATIC_FIELD" });
   }),
   ...STANDARD,
+  terrainMix: { hills: 2, water: 2, debris: 1, staticField: 1, blockers: 4, waterSize: 5 },
   placements: mirrored(
     [
       { kind: "BASE", side: "RED", q: 0, r: 6 },

@@ -6,7 +6,7 @@ import { CONTENT, PRESET_SQUADS, presetSquad } from "@hexframe/content";
 import { MatchSettings } from "@/components/MatchSettings";
 import { MODE_INFO, validateSquad, type GameEvent, type GameState, type MatchOptions, type Side } from "@hexframe/engine";
 import dynamic from "next/dynamic";
-import { use, useEffect, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useRef, useState } from "react";
 import { ActivePanel, BattleLog, DiceTray, ErrorToast, GameOver, Hand, PendingPrompt, TerrainChip, TimelineTrack, TopBar, TurnBanner } from "@/components/hud/Hud";
 import { installDevtools } from "@/lib/devtools";
 import { emitAck, getSocket, loadToken } from "@/lib/socket";
@@ -84,7 +84,14 @@ function Lobby({ lobby }: { lobby: LobbyView }) {
     const res = await emitAck("room:setScenario", { scenarioId });
     setMsg(res.ok ? null : res.error);
   };
-  const setOptions = async (options: MatchOptions) => {
+  // Latest options including clicks the server hasn't echoed back yet.
+  const optionsRef = useRef(lobby.options);
+  useEffect(() => {
+    optionsRef.current = lobby.options;
+  }, [lobby.options]);
+  const setOptions = async (patch: Partial<MatchOptions>) => {
+    const options = { ...optionsRef.current, ...patch };
+    optionsRef.current = options;
     const res = await emitAck("room:setOptions", options);
     setMsg(res.ok ? null : res.error);
     if (res.ok && units.length > options.squadSize) setUnits(units.slice(0, options.squadSize));

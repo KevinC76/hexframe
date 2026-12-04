@@ -24,6 +24,13 @@ async function setup(browser: Browser, map: string) {
   await b.getByPlaceholder("ROOM CODE").fill(code);
   await b.getByRole("button", { name: "Join" }).click();
   await b.waitForURL(new RegExp(`/room/${code}$`));
+  // Default: the map's original board, so screenshots are comparable. E2E_TERRAIN=random plays a fresh variant.
+  if (process.env.E2E_TERRAIN !== "random") {
+    await a.getByRole("button", { name: "Original terrain" }).click();
+    await a.getByRole("button", { name: "Map default" }).click();
+    await expect(b.getByRole("button", { name: "Original terrain" })).toHaveAttribute("aria-pressed", "true");
+    await expect(b.getByRole("button", { name: "Map default" })).toHaveAttribute("aria-pressed", "true");
+  }
   await a.getByRole("button", { name: "Meridian Accord", exact: true }).click();
   await a.getByRole("button", { name: "Lock in squad" }).click();
   await b.getByRole("button", { name: "Ashen Dominion", exact: true }).click();
@@ -51,6 +58,7 @@ test("combat: attacks animate, dice roll and damage lands", async ({ browser }) 
       continue;
     }
     const done = await step(p, attacks === 0 ? "MELEE" : undefined);
+    if (process.env.E2E_DEBUG) console.log("step", i, done);
     if (done === "ATTACK") {
       attacks++;
       attacker = p;

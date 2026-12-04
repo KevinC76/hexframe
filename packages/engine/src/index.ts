@@ -9,3 +9,4 @@ export * from "./queries";
 export * from "./protocol";
 export { nextRandom } from "./rng";
 export * from "./setup";
+export * from "./variants";

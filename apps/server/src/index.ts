@@ -149,7 +149,8 @@ io.on("connection", (socket) => {
     const room: Room = {
       code: newCode(),
       scenarioId: data.scenarioId,
-      options: { ...DEFAULT_OPTIONS },
+      // New rooms play a fresh board every match; the creator can switch back to the original layout.
+      options: { ...DEFAULT_OPTIONS, layout: "RANDOM", terrain: "RANDOM" },
       seats: { RED: { name: data.displayName, tokenHash: hashToken(token), socketId: socket.id } },
       squads: {},
       state: null,

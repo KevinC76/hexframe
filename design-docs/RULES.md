@@ -136,6 +136,9 @@ The room creator sets these in the lobby; they lock as soon as either squad is r
 - Objective layout:
   - Map default: the map's own objective hexes (plus a seeded mirrored pair for 5v5).
   - Random: new objective hexes are drawn with the match seed. Layouts stay point-symmetric: the centre hex when the count is odd, then mirrored pairs (h, −h). Every objective sits on a passable, empty hex reachable from both Bases, at least 3 hexes from each Base and at least 2 hexes from any other objective.
+- Terrain:
+  - Original terrain: the map as designed.
+  - Shuffle terrain (default for new rooms): a new board is generated from the match seed in the map's own style (`terrainMix` per map: hills, Water, Debris, Static Field, Impassable blockers). The board is point-symmetric; each Base and its neighbours stay plain ground; blockers are only kept if every passable hex stays reachable. Garrisons are re-placed 2–4 hexes from their own Base (mirrored for the other side) and pickups are re-placed in mirrored pairs at least 2 hexes from both Bases. With map-default objectives, those hexes are kept plain. Generator: `randomVariant` in `packages/engine/src/variants.ts`.
 - Objective mode:
   - Beacon Control: section 10 contest rules; each beacon you control at the end of each Phase scores 3 VP.
   - Prime Beacon: as Beacon Control, but the centre-most beacon (the Prime beacon) scores 6 VP and every other beacon scores 2 VP.

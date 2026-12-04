@@ -34,6 +34,7 @@ Each rule in `design-docs/RULES.md` maps to its engine code and at least one tes
 | R-MATCH | 3v3/4v4/5v5 squad size; presets per size; wrong size rejected | `resolveScenario`, `validateSquad`, server `room:setOptions` | match-options `R-MATCH`, smoke | ✅ |
 | R-LAYOUT | Fixed/Random objective layouts are symmetric, passable, reachable, spaced, away from Bases; seeded | `resolveScenario` (`setup.ts`) | match-options `R-LAYOUT` | ✅ |
 | R-MODE | Beacon Control 3 VP; Prime Beacon 6/2 VP; Salvage Run carry + deliver 4 VP, cores never captured | `endPhase`, `deliverCarried`, `contestObjectives` | match-options `R-MODE`, `R-FUZZ match options` | ✅ |
+| R-VARIANT | Shuffled terrain: symmetric, Bases clear, fully connected, same pieces, unique map id per board, seeded | `randomVariant` (`variants.ts`) | match-options `R-VARIANT`, fuzz, e2e `E2E_TERRAIN=random` | ✅ |
 | R-SCEN | Every map is point-symmetric, placements on passable hexes, all placements reachable | `packages/content/src/maps.ts` | scenarios | ✅ |
 | R-CARRIER | Carriers | — | — | ⏳ |
 | R-MISC | Remote Weapon Systems, Reinforcements, Swap, Reposition, Challenge | — | — | ⏳ |
