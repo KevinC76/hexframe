@@ -5,11 +5,12 @@
  *
  *   pnpm models:local
  *
- * Name each file after a unit id (e.g. ma-lancer.glb) or map files to units in assets/Models/models.json.
- * Only self-contained binary glTF (.glb) files are accepted; nothing is executed or downloaded.
+ * Per unit, use either a .glb file named after the unit id (ma-lancer.glb) or an unzipped glTF folder
+ * named after it (ma-lancer/scene.gltf + scene.bin + textures/), e.g. a Sketchfab "glTF" download.
+ * Only glTF data and image files are copied; nothing is executed or downloaded.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { CONTENT } from "@hexframe/content";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -36,19 +37,70 @@ mkdirSync(OUT, { recursive: true });
 
 if (!existsSync(CONFIG)) {
   const example = Object.fromEntries(UNIT_IDS.map((id) => [id, { file: `${id}.glb`, height: 1.9, rotationY: 0, yOffset: 0, tint: 0.15 }]));
-  writeFileSync(CONFIG, JSON.stringify({ _help: "One entry per unit id. Files must be .glb in this folder. rotationY in degrees.", ...example }, null, 2));
+  writeFileSync(CONFIG, JSON.stringify({ _help: "One entry per unit id. Use <unitId>.glb or an unzipped glTF folder <unitId>/scene.gltf in this folder. rotationY in degrees.", ...example }, null, 2));
   console.log("Created assets/Models/models.json: edit it to map files to units and tune size/facing.");
 }
 const config = JSON.parse(readFileSync(CONFIG, "utf8")) as Record<string, ModelConfig | string>;
 
 const present = new Set(readdirSync(SRC));
+const ASSET_EXT = /\.(gltf|bin|png|jpe?g|webp|ktx2)$/i;
+const MAX_FOLDER_BYTES = 200 * 1024 * 1024;
 const models: Record<string, ModelConfig & { file: string }> = {};
+
+/** Accepts a Sketchfab-style unzipped glTF folder: assets/Models/<unitId>/scene.gltf (+ .bin, textures). */
+function installFolder(id: string, dir: string): string | null {
+  const files = listFiles(dir);
+  const gltf = files.filter((f) => f.toLowerCase().endsWith(".gltf"));
+  if (gltf.length !== 1) {
+    console.warn(`Skipping ${id}/: expected exactly one .gltf file, found ${gltf.length}.`);
+    return null;
+  }
+  const doc = JSON.parse(readFileSync(join(dir, gltf[0]!), "utf8")) as { buffers?: { uri?: string }[]; images?: { uri?: string }[] };
+  const uris = [...(doc.buffers ?? []), ...(doc.images ?? [])].map((x) => x.uri).filter((u): u is string => !!u && !u.startsWith("data:"));
+  for (const u of uris) {
+    const path = decodeURIComponent(u);
+    if (/^[a-z]+:/i.test(path) || path.startsWith("/") || path.split(/[\\/]/).includes("..") || !files.includes(path.split("\\").join("/"))) {
+      console.warn(`Skipping ${id}/: resource "${u}" is missing or points outside the folder.`);
+      return null;
+    }
+  }
+  const kept = files.filter((f) => ASSET_EXT.test(f));
+  const total = kept.reduce((n, f) => n + statSync(join(dir, f)).size, 0);
+  if (total > MAX_FOLDER_BYTES) {
+    console.warn(`Skipping ${id}/: larger than 200 MB.`);
+    return null;
+  }
+  const out = join(OUT, id);
+  rmSync(out, { recursive: true, force: true });
+  for (const f of kept) {
+    mkdirSync(dirname(join(out, f)), { recursive: true });
+    copyFileSync(join(dir, f), join(out, f));
+  }
+  return `${id}/${gltf[0]}`;
+}
+
+function listFiles(dir: string, prefix = ""): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    const rel = prefix ? `${prefix}/${name}` : name;
+    return statSync(p).isDirectory() ? listFiles(p, rel) : [rel];
+  });
+}
+
 for (const id of UNIT_IDS) {
   const c = typeof config[id] === "object" ? (config[id] as ModelConfig) : {};
+  // 1) Unzipped glTF folder named after the unit (or `file` pointing at a folder).
+  const folder = c.file && !c.file.toLowerCase().endsWith(".glb") ? c.file.replace(/\/$/, "") : id;
+  if (present.has(folder) && statSync(join(SRC, folder)).isDirectory()) {
+    const entry = installFolder(id, join(SRC, folder));
+    if (entry) models[id] = { ...c, file: entry };
+    continue;
+  }
+  // 2) A single .glb file.
   const file = c.file ?? `${id}.glb`;
   if (!present.has(file)) continue;
   if (!/^[\w.\- ]+\.glb$/i.test(file)) {
-    console.warn(`Skipping ${file}: only .glb files are supported.`);
+    console.warn(`Skipping ${file}: only .glb files or glTF folders are supported.`);
     continue;
   }
   const p = join(SRC, file);

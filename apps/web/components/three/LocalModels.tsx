@@ -45,7 +45,7 @@ export function useLocalModels(): Manifest | null {
 }
 
 function Model({ entry, accent, active }: { entry: ModelEntry; accent: string; active: boolean }) {
-  const gltf = useLoader(GLTFLoader, `/local-models/${entry.file}`);
+  const gltf = useLoader(GLTFLoader, `/local-models/${entry.file.split("/").map(encodeURIComponent).join("/")}`);
   const { scene, scale, offset } = useMemo(() => {
     const scene = cloneSkinned(gltf.scene) as Group;
     // Own materials per unit so the team tint does not leak between pieces.
