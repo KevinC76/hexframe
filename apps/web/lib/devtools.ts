@@ -56,6 +56,10 @@ export function installDevtools() {
       return true;
     },
     lastAttackKind: () => useGame.getState().attacks.at(-1)?.kind ?? null,
+    lastAttack: () => {
+      const a = useGame.getState().attacks.at(-1);
+      return a ? { kind: a.kind, weaponId: a.weaponId ?? null, born: a.born } : null;
+    },
     async step(prefer?: "MELEE" | "RANGED") {
       const { state, you } = useGame.getState();
       if (!state || !you || !isMyTurn(state, you)) return null;

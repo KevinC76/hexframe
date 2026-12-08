@@ -6,7 +6,7 @@
 import { CONTENT } from "@hexframe/content";
 import { OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Group } from "three";
 import { LocalMech, useLocalModels } from "../three/LocalModels";
 import { Mech } from "../three/Mech";
@@ -35,15 +35,26 @@ function Pedestal({ accent }: { accent: string }) {
   );
 }
 
+const HANGAR_BASE = { radius: 1.0 };
+
 function Model({ unitId, accent }: { unitId: string; accent: string }) {
   const models = useLocalModels();
   const def = CONTENT.units[unitId]!;
+  // Show off the attack pose now and then (local models with an attack clip only).
+  const [attackAt, setAttackAt] = useState<number>();
+  useEffect(() => {
+    const first = setTimeout(() => setAttackAt(performance.now()), 1500);
+    const every = setInterval(() => setAttackAt(performance.now()), 6000);
+    return () => (clearTimeout(first), clearInterval(every));
+  }, []);
   return (
     <LocalMech
       manifest={models}
       unitId={unitId}
       accent={accent}
       active={false}
+      attackAt={attackAt}
+      base={HANGAR_BASE}
       fallback={
         <group scale={1.5}>
           <Mech modelKey={def.modelKey} color="#c9cdd6" accent={accent} active={false} facing={0} />

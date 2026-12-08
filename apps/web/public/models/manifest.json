@@ -1,0 +1,93 @@
+{
+  "_help": "Built-in original HEXFRAME unit models (made in Blender). A local model in /local-models/ overrides a unit.",
+  "models": {
+    "ma-lancer": {
+      "file": "/models/ma-lancer.glb",
+      "height": 1.9,
+      "rotationY": 0,
+      "yOffset": 0,
+      "tint": 0.05,
+      "animation": "Idle",
+      "attackAnimation": "Attack",
+      "base": "/models/ma-lancer.base.glb",
+      "baseRadius": 2
+    },
+    "ma-bastion": {
+      "file": "/models/ma-bastion.glb",
+      "height": 2.05,
+      "rotationY": 0,
+      "yOffset": 0,
+      "tint": 0.05,
+      "animation": "Idle",
+      "attackAnimation": "Attack",
+      "base": "/models/ma-bastion.base.glb",
+      "baseRadius": 2
+    },
+    "ma-strider": {
+      "file": "/models/ma-strider.glb",
+      "height": 1.85,
+      "rotationY": 0,
+      "yOffset": 0,
+      "tint": 0.05,
+      "animation": "Idle",
+      "attackAnimation": "Attack",
+      "base": "/models/ma-strider.base.glb",
+      "baseRadius": 2
+    },
+    "ma-seraph": {
+      "file": "/models/ma-seraph.glb",
+      "height": 1.9,
+      "rotationY": 0,
+      "yOffset": 0,
+      "tint": 0.05,
+      "animation": "Idle",
+      "attackAnimation": "Attack",
+      "base": "/models/ma-seraph.base.glb",
+      "baseRadius": 2
+    },
+    "ad-ravager": {
+      "file": "/models/ad-ravager.glb",
+      "height": 1.95,
+      "rotationY": 0,
+      "yOffset": 0,
+      "tint": 0.05,
+      "animation": "Idle",
+      "attackAnimation": "Attack",
+      "base": "/models/ad-ravager.base.glb",
+      "baseRadius": 2
+    },
+    "ad-husk": {
+      "file": "/models/ad-husk.glb",
+      "height": 2.0,
+      "rotationY": 0,
+      "yOffset": 0,
+      "tint": 0.05,
+      "animation": "Idle",
+      "attackAnimation": "Attack",
+      "base": "/models/ad-husk.base.glb",
+      "baseRadius": 2
+    },
+    "ad-mauler": {
+      "file": "/models/ad-mauler.glb",
+      "height": 2.0,
+      "rotationY": 0,
+      "yOffset": 0,
+      "tint": 0.05,
+      "animation": "Idle",
+      "attackAnimation": "Attack",
+      "base": "/models/ad-mauler.base.glb",
+      "baseRadius": 2
+    },
+    "ad-wraith": {
+      "file": "/models/ad-wraith.glb",
+      "height": 1.8,
+      "rotationY": 0,
+      "yOffset": 0,
+      "tint": 0.05,
+      "animation": "Idle",
+      "attackAnimation": "Attack",
+      "base": "/models/ad-wraith.base.glb",
+      "baseRadius": 2
+    }
+  }
+}
