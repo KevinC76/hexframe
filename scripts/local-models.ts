@@ -27,6 +27,9 @@ interface ModelConfig {
   yOffset?: number;
   tint?: number; // 0..1 team-colour emissive tint, default 0.15
   animation?: string; // clip name to loop (default: first clip whose name contains "idle")
+  attackAnimation?: string; // clip played once when the unit attacks (default: first clip whose name contains "attack")
+  base?: string; // optional terrain base .glb shown under the unit (hangar and board); top at y=0, centred
+  baseRadius?: number; // radius of that base in its own units (default 1)
 }
 
 if (!existsSync(SRC)) {
@@ -79,6 +82,18 @@ function installFolder(id: string, dir: string): string | null {
   return `${id}/${gltf[0]}`;
 }
 
+/** True for a binary glTF of at most 60 MB whose header length matches the file. */
+function validGlb(file: string): boolean {
+  const p = join(SRC, file);
+  const size = statSync(p).size;
+  const head = readFileSync(p).subarray(0, 12);
+  if (size > MAX_BYTES || head.toString("latin1", 0, 4) !== "glTF" || head.readUInt32LE(8) !== size) {
+    console.warn(`Skipping ${file}: not a valid binary glTF (or larger than 60 MB).`);
+    return false;
+  }
+  return true;
+}
+
 function listFiles(dir: string, prefix = ""): string[] {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
@@ -103,16 +118,20 @@ for (const id of UNIT_IDS) {
     console.warn(`Skipping ${file}: only .glb files or glTF folders are supported.`);
     continue;
   }
-  const p = join(SRC, file);
-  const size = statSync(p).size;
-  const head = readFileSync(p).subarray(0, 12);
-  if (size > MAX_BYTES || head.toString("latin1", 0, 4) !== "glTF" || head.readUInt32LE(8) !== size) {
-    console.warn(`Skipping ${file}: not a valid binary glTF (or larger than 60 MB).`);
-    continue;
-  }
+  if (!validGlb(file)) continue;
   const safe = `${id}.glb`;
-  copyFileSync(p, join(OUT, safe));
+  copyFileSync(join(SRC, file), join(OUT, safe));
   models[id] = { ...c, file: safe };
+  // Optional terrain base under the unit.
+  if (c.base) {
+    if (present.has(c.base) && /^[\w.\- ]+\.glb$/i.test(c.base) && validGlb(c.base)) {
+      copyFileSync(join(SRC, c.base), join(OUT, `${id}.base.glb`));
+      models[id]!.base = `${id}.base.glb`;
+    } else {
+      console.warn(`Skipping base ${c.base} for ${id}: missing or not a .glb file.`);
+      delete models[id]!.base;
+    }
+  }
 }
 writeFileSync(join(OUT, "manifest.json"), JSON.stringify({ models }, null, 2));
 const n = Object.keys(models).length;

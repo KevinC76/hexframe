@@ -8,9 +8,9 @@ Read `design-docs/REQUIREMENTS.md`, `design-docs/RULES.md` and `design-docs/ARCH
 ### Intellectual property
 The repository is **public**. Two zones apply:
 
-- **Committed code and content (public): original IP only.** Never commit names, characters, factions, unit designs, logos, art, card text, sounds or 3D models from any existing franchise or commercial game.
+- **Committed code and content (public): original IP only.** The built-in unit models in `apps/web/public/models/` are original HEXFRAME designs (see `ASSETS.md`). Never commit names, characters, factions, unit designs, logos, art, card text, sounds or 3D models from any existing franchise or commercial game.
   `scripts/ip-guard.ts` holds the denylist. Run `pnpm ip-guard` before you finish any task that touches content, assets, docs or UI text.
-- **Local-only zone (personal use): Gundam Assemble / Gundam assets are allowed.** The owner may use official or fan-made Gundam Assemble and Gundam material (3D models, tokens, unit names, card names and text, art) for personal play, but only in these git-ignored folders:
+- **Local-only zone (personal use): third-party and fan-made assets are allowed.** The owner may use official or fan-made third-party material (3D models, tokens, unit names, card names and text, art) for personal play, but only in these git-ignored folders:
   - `assets/Models/` → `apps/web/public/local-models/` (unit `.glb` models, `pnpm models:local`)
   - `assets/Token/` → `apps/web/public/local-tokens/` (token STL files, `pnpm tokens:local`)
   - `assets/Content/` (local name/card-text overrides, when that loader exists)

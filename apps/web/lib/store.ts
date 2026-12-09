@@ -33,6 +33,8 @@ export type AttackKind = "MELEE" | "RANGED" | "BEAM" | "ARTILLERY" | "AOE";
 export interface AttackAnim {
   id: number;
   kind: AttackKind;
+  /** The weapon used, for weapon-specific effect styles (see components/three/AttackFx.tsx). */
+  weaponId?: string;
   attackerId: string;
   from: Hex;
   to: Hex[];
@@ -189,6 +191,7 @@ export const useGame = create<GameStore>((set, get) => ({
           attacks.push({
             id: ++fxId,
             kind,
+            weaponId: declared.weaponId,
             attackerId: declared.attackerId,
             from,
             to,

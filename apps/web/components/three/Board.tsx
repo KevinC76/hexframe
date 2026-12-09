@@ -145,6 +145,9 @@ function Pickup({ pos, kind, tokens }: { pos: Vector3; kind: string; tokens: Ret
   );
 }
 
+/** Local terrain bases on the board: just inside the team-colour hex so the colour still shows. */
+const BOARD_BASE = { radius: 0.5 };
+
 function UnitPiece({ s, id, targeted }: { s: GameState; id: string; targeted: boolean }) {
   const u = s.units[id]!;
   const def = CONTENT.units[u.defId]!;
@@ -167,6 +170,8 @@ function UnitPiece({ s, id, targeted }: { s: GameState; id: string; targeted: bo
     return () => clearTimeout(t);
   }, [lag]);
   const offset = useRef(new Vector3());
+  // Start time of this unit's latest attack effect: drives the local model's attack clip.
+  const attackAt = useGame((x) => x.attacks.reduce((t, a) => (a.attackerId === id && a.born > t ? a.born : t), 0));
   useFrame((_, dt) => {
     if (!ref.current) return;
     const anim = useGame.getState().moving[id];
@@ -239,6 +244,8 @@ function UnitPiece({ s, id, targeted }: { s: GameState; id: string; targeted: bo
           unitId={u.defId}
           accent={SIDE_COLOR[u.side]}
           active={active}
+          attackAt={attackAt || undefined}
+          base={BOARD_BASE}
           fallback={
             <group scale={1.5}>
               <Mech modelKey={def.modelKey} color={BODY[u.side]} accent={SIDE_COLOR[u.side]} active={active} facing={0} />

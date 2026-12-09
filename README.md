@@ -13,7 +13,7 @@ Squads of 3D mechs fight over beacons, data cores and Garrisons on one of three 
 - **Deck builder**: every Tactics card shown with type filters, a large card inspector, lock reasons ("Needs a unit titled …"), a 9-card progress bar, Auto-fill and Clear.
 - **Authoritative rules engine** (pure TypeScript, seeded dice, 117 tests including full randomized games on every map, mode and squad size).
 - **3D battlefield** with React Three Fiber: themed maps with backdrops, animated water and static fields, trees and drifting boulders, beacons, Garrisons and upgrades.
-- **Animated combat**: melee lunges and blade arcs, ranged tracers, beams, artillery and missile salvos; damage lands on impact.
+- **Animated combat**: melee lunges and blade arcs, ranged tracers, beams, artillery and missile salvos; damage lands on impact. Every weapon has its own signature effect (e.g. a lock-on reticle before a rail shot, a missile swarm with smoke trails, a chain hook, phase-dash after-images), and a shield unit throws up a hex barrier when hit.
 - **3D ten-sided dice** that tumble and settle on the server's result; Tactics cards with an original holo card design.
 - **Minimal HUD**: collapsible Timeline, minimisable battle log, and **Surrender** with confirmation.
 - **Relational persistence** (PostgreSQL + Prisma): an append-only match event log with snapshots. Optional: without a database the server runs in memory.
@@ -77,17 +77,22 @@ You can swap the procedural pickups, beacons, Garrisons and base for your own **
 
 Both folders are git-ignored: third-party models stay on your machine and are never committed or pushed. Without them the game uses its built-in pieces.
 
+## Unit models
+Every unit ships with an **original 3D model** (`apps/web/public/models/`, made in Blender for HEXFRAME): an idle stance, an attack pose that plays when the unit attacks, and a themed hex terrain base under it, like a miniature's base. The procedural mechs remain as the fallback.
+
 ## Optional: your own unit models (local only)
-You can replace the built-in procedural mechs with your own **glTF** models, on the board and in the Hangar preview:
+You can override the built-in models with your own **glTF** models, on the board and in the Hangar preview:
 1. Put each model in `assets/Models/`, named after the unit id. Either:
    - a single `.glb` file, e.g. `assets/Models/ma-lancer.glb`; or
    - an unzipped glTF folder (e.g. a "glTF" download), e.g. `assets/Models/ma-lancer/scene.gltf` with its `scene.bin` and `textures/`.
 
    Run `pnpm models:local` once to see the unit ids and create `assets/Models/models.json`.
-2. In `models.json`, set per unit: `file`, `height` (world units, default 1.9), `rotationY` (degrees, to face forward), `yOffset`, `tint` (team-colour glow, 0–1) and an optional looping `animation` clip.
+2. In `models.json`, set per unit: `file`, `height` (world units, default 1.9), `rotationY` (degrees, to face forward), `yOffset`, `tint` (team-colour glow, 0–1) and an optional looping `animation` clip. Optional extras:
+   - `attackAnimation`: a clip played once each time the unit attacks (default: the first clip whose name contains "attack"); the hangar also plays it every few seconds;
+   - `base` + `baseRadius`: a terrain base `.glb` (top at y=0, centred, `baseRadius` in its own units) shown under the unit, like a miniature's base, on the board and in the hangar.
 3. Run `pnpm models:local` again. It validates each file (binary glTF header, or a `.gltf` whose resources stay inside its folder) and copies it to `apps/web/public/local-models/`.
 
-Both folders are git-ignored: downloaded or fan-made models stay on your machine and are never committed or pushed. Units without a model keep the original procedural mech. Movement, lunge, recoil and hit shake still work because they animate the piece, not the model.
+Both folders are git-ignored: downloaded or fan-made models stay on your machine and are never committed or pushed. Units without a local model keep the built-in model. Movement, lunge, recoil and hit shake still work because they animate the piece, not the model.
 
 ## Project layout
 | Path | What |
