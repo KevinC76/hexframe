@@ -143,8 +143,5 @@ Full rules: [`design-docs/RULES.md`](design-docs/RULES.md), also shown in-game a
 ## Status
 POC. Carriers, Remote Weapon Systems and Reinforcements are designed but not built yet (see `design-docs/RULES_MATRIX.md`).
 
-## Working with AI agents
-This repo ships a harness for coding agents: `CLAUDE.md` (hard rules, including the local-only asset zone), `.claude/settings.json` (deny list), and `.claude/hooks/guard-bash.mjs` (blocks destructive or secret-reading shell commands). Keep them in place.
-
 ## Legal
 All committed game content (names, factions, units, cards, maps, 3D models) is original to this project. The mechanics follow the common hex-and-timeline tactics genre. Third-party and owner-supplied assets are listed in `ASSETS.md`. Anything you put in the local-only folders stays on your machine; its license is your responsibility.

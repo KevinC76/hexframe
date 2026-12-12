@@ -22,3 +22,7 @@ assets/Models/
 apps/web/public/local-models/
 # Local-only content overrides (names / card text for personal play): never commit.
 assets/Content/
+
+# Local coding-agent config: kept on this machine, not published.
+.claude/
+CLAUDE.md
